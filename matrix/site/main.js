@@ -455,8 +455,11 @@ function endIntro() {
   world.light.set([V(0, 0, 0)], 0.4, 0);
   world.space.visible = world.steppe.visible = false;
   scene.fog = null;
-  // start from the clip's own view and ease from there to the form's
-  const m = matchClip();
+  // start from the clip's own view and ease from there to the form's. Skipped before
+  // the clip showed its matrix there is no such view to start from: on an upright phone
+  // the matrix then came in from the left edge, so it starts in the middle instead.
+  const skipped = !noIntro && introT < SCENE.from - 0.3;
+  const m = skipped ? { d: fitDistance(0), side: 0, bottom: 0 } : matchClip();
   view.pos.set(0, 0, m.d);
   view.look.set(0, 0, 0);
   view.side = m.side;
@@ -468,7 +471,7 @@ function endIntro() {
   camera.position.copy(view.pos);
   camera.lookAt(view.look);
   camera.setViewOffset(W, H, view.side, view.bottom / 2, W, H);
-  handedOver = noIntro ? null : time;
+  handedOver = noIntro || skipped ? null : time;
   enter('form');
 }
 let handedOver = null;   // when the film handed over to the scene
@@ -1292,6 +1295,10 @@ async function goTo(stop) {
     }
   }
   body.append(...blocks);
+  // a first heading that only repeats the stop's title is left out
+  const same = (text) => String(text ?? '').replace(/[-·\s]+/g, ' ').trim().toLowerCase();
+  const head = body.querySelector(':scope > .chapter:first-of-type > h3, :scope > section:first-of-type > h3');
+  if (head && same(head.textContent) === same(title)) head.hidden = true;
   scroll.scrollTop = 0;
   scroll.classList.remove('swap');
   followed = null;

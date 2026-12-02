@@ -392,7 +392,7 @@ html, body {
 }
 @media (max-width: 860px) {
   .reading {
-    inset: auto 0 0 0; height: 60vh; padding: 44px 20px 12px; align-items: stretch;
+    inset: auto 0 0 0; height: 64vh; padding: 44px 20px 12px; align-items: stretch;
     background: linear-gradient(rgba(3, 5, 11, 0), rgba(3, 5, 11, 0.92) 12%);
   }
   .reading h2 { margin-bottom: 18px; font-size: 34px; }
@@ -500,4 +500,16 @@ html, body {
 @media (max-width: 860px) {
   .offer { padding: 12px 8px; }
   .offer__box { max-height: calc(100dvh - 24px); padding: 34px 12px 8px; }
+}
+/* a phone: the figure at the top of a stop is small, so the words start in the first
+   screenful (the number already stands large in the matrix above); and every button is
+   tall enough for a thumb */
+@media (max-width: 860px) {
+  .hero { margin-bottom: 8px; }
+  .hero .art { --d: 78px; height: calc(var(--d) + 14px); }
+  .hero .card__num { display: none; }   /* the title and the matrix above already say it */
+  .hero__names { margin-top: 6px; font-size: 10px; }
+  .ghost, .cta--small, .gender button, .chapter__open { min-height: 42px; }
+  .gender button { padding-left: 10px; padding-right: 10px; }
+  .birth input { min-height: 40px; }
 }
