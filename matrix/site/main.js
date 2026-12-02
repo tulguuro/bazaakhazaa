@@ -494,6 +494,7 @@ async function submit() {
   const stamp = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('.');
   // the journey's texts (several megabytes) wait until the figure has formed, so on a
   // phone they never compete with its picture; asking for the journey loads them at once
+  tier = 0; // a new reading starts free
   person = { m, n, portrait: entry, keywords: energy?.keywords ?? [], character, gender, texts: null };
   const asked = person;
   setTimeout(() => { if (person === asked) personTexts(); }, 12000);
@@ -705,6 +706,38 @@ function tailBlock(m, texts) {
   return section;
 }
 
+// ── what a reading opens (owner, 2026-12-02; matrix/out/claude/structure-proposal.md):
+// 0 free (the amin too portrait and the famous people with it), 1 the paid general
+// reading, 2 VIP (everything else, with a day and time booked through the admin).
+// Until QPay's QR is connected the «Төлбөр төлсөн» button simply opens the next tier;
+// the real payment check replaces pay() then.
+const PAID = ['personality', 'inner', 'core', 'comfort', 'partner', 'relationship-channel', 'career', 'money',
+  'talents', 'body-karma', 'soul-mission', 'soul-challenge', 'age-now'];
+const TIERS = ['Үнэгүй', 'Төлбөртэй тайлал', 'VIP'];
+let tier = 0;
+const needOf = (id) => (PAID.includes(id) ? 1 : 2);
+const stopNeed = (stop) => {
+  if (stop.kind === 'portrait' || stop.kind === 'famous' || stop.kind === 'contents') return 0;
+  if (stop.kind === 'place') return Math.min(...chaptersAt(stop.id).map((c) => needOf(c.id)));
+  if (stop.kind === 'age' || stop.kind === 'career') return 1;
+  return 2;
+};
+function pay(level) {
+  tier = Math.max(tier, level);
+  if (current) goTo(current);
+}
+function lockBlock(title, level) {
+  const section = block(title, '', [['', level === 1
+    ? 'Энэ хэсэг төлбөртэй дэлгэрэнгүй тайлалд багтана.'
+    : 'Энэ хэсэг VIP багцад багтана. VIP багцын хувьд админтай холбогдож уулзах өдөр, цагаа тохирно.']]);
+  section.classList.add('locked');
+  const button = make('button', 'chapter__open', 'Төлбөр төлсөн');
+  button.type = 'button';
+  button.addEventListener('click', () => pay(level));
+  section.append(make('h4', '', TIERS[level]), button);
+  return section;
+}
+
 // the name of a stop in the contents, and the numbers it reads
 function stopLabel(stop, texts) {
   const m = subject();
@@ -735,6 +768,7 @@ function stopContent(stop, texts) {
         const row = make('button', 'toc__row', '');
         row.type = 'button';
         row.append(make('span', '', name), make('em', '', numbers));
+        if (stopNeed(item) > tier) row.append(make('small', 'toc__tier', TIERS[stopNeed(item)]));
         row.addEventListener('click', () => goTo(item));
         section.append(row);
       }
@@ -823,13 +857,13 @@ function stopContent(stop, texts) {
     if (now) {
       const rewritten = rwText(texts, 'age-now', now.value);
       const entry = texts.chapters['age-now']?.[now.value];
-      out.push(rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
+      out.push(tier < 1 ? lockBlock(numberName(now.value), 1) : rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
         : block(numberName(now.value), '', entry ? fieldRows(entry) : [['', TALENTS[now.value].text]]));
     }
     const task = next && rwText(texts, 'age-next', next.value);
     if (task) {
       const from = String(next.from).replace('.', ',');
-      out.push(mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
+      out.push(tier < 2 ? lockBlock(texts.rw['age-next'].name, 2) : mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
     }
     return [now ? `Одоо · ${now.years} нас` : partOf(c.id), nameOf(c, texts), out];
   }
@@ -881,6 +915,7 @@ function stopContent(stop, texts) {
     const blocks = chaptersAt(key).filter((ch) => own(ch.id) || (texts.chapters[ch.id]?.[n] && !(decade && ch.id === 'decades'))).map((ch) => {
       const title = ch.id === 'decades' ? `${age} наснаас ${age + 10} нас хүртэл` : nameOf(ch, texts);
       const rewritten = own(ch.id);
+      if (needOf(ch.id) > tier) return lockBlock(title, needOf(ch.id));
       return rewritten ? mdBlock(title, '', rewritten) : block(title, ch.asks, fieldRows(texts.chapters[ch.id][n]));
     });
     if (decade && !rwDecade) blocks.push(block(`${age} наснаас ${age + 10} нас хүртэл`, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
@@ -930,7 +965,10 @@ async function goTo(stop) {
   show(reading);
   const texts = await (mode === 'couple' ? couple.texts : personTexts());
   if (current !== stop) return;
-  const [kicker, title, blocks] = stopContent(stop, texts);
+  let [kicker, title, blocks] = stopContent(stop, texts);
+  // a stop wholly above the person's tier shows only its lock (places and the age
+  // chapter lock chapter by chapter inside stopContent)
+  if (mode !== 'couple' && !['place', 'age'].includes(stop.kind) && stopNeed(stop) > tier) blocks = [lockBlock(title, stopNeed(stop))];
   $('r-kicker').textContent = kicker;
   $('r-title').textContent = title;
   body.append(...blocks);
