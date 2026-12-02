@@ -113,7 +113,8 @@ let ratioCap = PHONE ? 1.5 : 2;
 let bloomHalf = PHONE; let samples = PHONE ? 2 : 4;
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
-  const ratio = Math.max(1, Math.min(window.devicePixelRatio, ratioCap));
+  // never more points than the screen has (a page zoomed out reports less than 1)
+  const ratio = Math.min(window.devicePixelRatio, ratioCap);
   renderer.setPixelRatio(ratio);
   renderer.setSize(W, H, false);
   composer.setPixelRatio(ratio);
@@ -1591,17 +1592,25 @@ function lighter() {
     for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = samples; target.dispose(); }
     return true;
   }
-  return matrix.thinFigure();
+  if (matrix.thinFigure()) return true;
+  // last, for a screen drawn without a graphics card: softer, but it moves
+  if (now > 0.6) { ratioCap = Math.max(0.6, now - 0.2); resize(); return true; }
+  return false;
 }
 // ?q=N starts N steps lighter (for measuring what each step buys)
 for (let k = Number(query.get('q')) || 0; k > 0; k -= 1) lighter();
+let restFrom = 0; let restNo = 0;
 function frame(now) {
   const dt = (now - last) / 1000;
   advance(recording ? 0 : Math.min(0.05, dt));
   last = now;
   watchSpeed(dt);
+  // under the open contents the matrix stands still and dimmed: it is drawn only now and
+  // then, so the list scrolls freely on a slow screen
+  if (current !== CONTENTS) restFrom = now;
+  const resting = now - restFrom > 1500 && (restNo = (restNo + 1) % 8) !== 0;
   // nothing of the scene shows while the film covers it
-  if (!covered()) draw();
+  if (!covered() && !resting) draw();
   requestAnimationFrame(frame);
 }
 // for checking by hand or by script: run the show forward without waiting

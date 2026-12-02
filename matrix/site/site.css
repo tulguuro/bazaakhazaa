@@ -302,7 +302,7 @@ html, body {
 .art--none::after { content: '✦'; font-size: calc(var(--d) * 0.2); color: var(--gold); opacity: 0.8; }
 .card:hover .art img, .card:focus-visible .art img { border-color: var(--gold); box-shadow: 0 0 20px rgba(232, 199, 140, 0.35); }
 /* only a stop of one number has a figure (and the tail its famous people): the rest are words */
-.card { justify-content: center; }
+.card { justify-content: flex-start; --d: 124px; }
 .card .art--none { display: none; }
 .card__num { margin-top: 8px; font: 600 32px/1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0.02em; color: var(--gold); }
 .card__num.long { font-size: 24px; margin-top: 12px; }
@@ -321,6 +321,15 @@ html, body {
 .life p { margin: 12px 0 0; text-align: left; font: 400 16px/1.75 var(--sans); color: rgba(244, 236, 220, 0.88); }
 .faces + .famous { text-align: center; margin-top: 22px; }
 .art--people img { filter: saturate(0.82); background: #05060c; }
+/* two or three portraits gathered into the round of one emblem, so every card's picture
+   takes the same room */
+.art--people.art--2, .art--people.art--3 { width: var(--d); }
+.art--people.art--2 img, .art--people.art--3 img { position: absolute; margin: 0; }
+.art--people.art--3 img { width: calc(var(--d) * 0.56); height: calc(var(--d) * 0.56); top: calc(50% - var(--d) * 0.5); left: calc(var(--d) * 0.22); }
+.art--people.art--3 img + img { top: calc(50% - var(--d) * 0.06); left: 0; margin: 0; }
+.art--people.art--3 img + img + img { left: calc(var(--d) * 0.44); }
+.art--people.art--2 img { width: calc(var(--d) * 0.62); height: calc(var(--d) * 0.62); top: calc(50% - var(--d) * 0.5); left: 0; }
+.art--people.art--2 img + img { top: calc(50% - var(--d) * 0.12); left: calc(var(--d) * 0.38); margin: 0; }
 .card__name { margin-top: 6px; font: 500 11px/1.5 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: rgba(244, 236, 220, 0.86); }
 .card.locked .art img { opacity: 0.55; }
 /* a closed row: a small lock and the package it belongs to, in plain words */
@@ -402,7 +411,7 @@ html, body {
   .toc h3::before, .toc h3::after, .pack h3::before, .pack h3::after { margin: 0 7px; }
   .toc { margin: 22px 7px 40px; padding: 0 4px 18px; }
 
-  .toc__grid { gap: 18px 0; } .card { width: 50%; } .art { --d: 104px; }
+  .toc__grid { gap: 18px 0; } .card { width: 50%; --d: 104px; } .art { --d: 104px; }
   .hero .art { --d: 108px; } .hero .card__num { font-size: 32px; }
   .chapter h3 { font-size: 24px; }
 }
@@ -477,7 +486,11 @@ html, body {
 .where circle.where__ring, .where polygon, .where path { fill: none; stroke: rgba(232, 199, 140, 0.34); stroke-width: 0.045; }
 .where__dot { fill: var(--gold); filter: drop-shadow(0 0 0.12px rgba(232, 199, 140, 0.9)); }
 .where--ring circle.where__ring { stroke: var(--gold); stroke-width: 0.11; }
-.card .where { width: 56px; height: 56px; margin-bottom: 10px; }
+/* in a card the little map is as large as a figure's emblem */
+.card .where { width: calc(var(--d) * 1.3); height: calc(var(--d) * 1.3); margin: calc(11px - var(--d) * 0.15) calc(var(--d) * -0.15); }
+.card .where circle.where__ring, .card .where polygon, .card .where path { stroke-width: 0.02; }
+.card .where--ring circle.where__ring { stroke-width: 0.04; }
+.card .where__dot { filter: none; r: 0.11px; }
 .card.locked .where { opacity: 0.7; }
 /* the VIP booking form */
 .booking .book-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font: 500 10px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
