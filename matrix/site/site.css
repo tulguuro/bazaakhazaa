@@ -295,6 +295,9 @@ html, body {
 }
 .art--none::after { content: '✦'; font-size: calc(var(--d) * 0.2); color: var(--gold); opacity: 0.8; }
 .card:hover .art img, .card:focus-visible .art img { border-color: var(--gold); box-shadow: 0 0 20px rgba(232, 199, 140, 0.35); }
+/* only a stop of one number has a figure (and the tail its famous people): the rest are words */
+.card { justify-content: center; }
+.card .art--none { display: none; }
 .card__num { margin-top: 8px; font: 600 32px/1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0.02em; color: var(--gold); }
 .card__num.long { font-size: 24px; margin-top: 12px; }
 /* famous people with a free picture: round portraits in the same gold ring as the figures */
