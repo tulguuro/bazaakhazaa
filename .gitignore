@@ -17,3 +17,6 @@ research/datemyst-outline.md
 
 # film production: scripts, source pictures and clips stay local
 film/
+
+# the admin password of the booking page: local copy only, never in git
+ADMIN-PASSWORD.txt

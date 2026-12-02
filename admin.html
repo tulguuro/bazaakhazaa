@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Захиалгын админ</title>
+<!-- The VIP bookings (deploy/booking/server.py). The page itself is public like the
+     rest of the site; every request needs the admin password, which this browser
+     keeps in localStorage after the first login. -->
+<style>
+  :root { --bg: #070a14; --panel: #0f1422; --line: rgba(232, 199, 140, 0.22); --gold: #e8c78c; --ink: #f4ecdc; --dim: #a59f93; --new: #ffb49a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin: 0 0 4px; font: 600 26px/1.2 Georgia, serif; color: var(--gold); }
+  h2 { margin: 30px 0 10px; font: 600 19px/1.2 Georgia, serif; color: var(--gold); }
+  .soft { color: var(--dim); }
+  input, select, textarea, button { font: inherit; color: var(--ink); }
+  input, select, textarea { background: #0b0f1b; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; color-scheme: dark; }
+  button { background: none; border: 1px solid var(--gold); border-radius: 999px; padding: 6px 14px; color: var(--gold); cursor: pointer; }
+  button.main { background: var(--gold); color: #10131c; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
+  .card.new { border-color: var(--new); }
+  .card header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+  .code { font: 600 20px/1 ui-monospace, monospace; letter-spacing: 0.12em; color: var(--gold); }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); }
+  .badge.new { border-color: var(--new); color: var(--new); }
+  .card textarea { width: 100%; margin: 8px 0; }
+  .note { white-space: pre-wrap; margin: 6px 0; }
+  .error { color: var(--new); min-height: 20px; }
+  .filters button[aria-pressed="true"] { background: var(--gold); color: #10131c; }
+  a { color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Захиалгын админ</h1>
+  <p class="soft">VIP уулзалтын захиалгууд. Шинэ захиалга ирэхэд энэ хуудас дуугарч, мэдэгдэл гаргана. Хуудсыг нээлттэй байлгаарай.</p>
+
+  <section id="login" hidden>
+    <h2>Нэвтрэх</h2>
+    <div class="row"><input id="key" type="password" placeholder="Нууц үг" autocomplete="current-password"><button id="enter" class="main">Нэвтрэх</button></div>
+    <p class="error" id="login-error"></p>
+  </section>
+
+  <section id="app" hidden>
+    <h2>Кодоор хайх</h2>
+    <p class="soft">Үйлчлүүлэгч ирээд кодоо үзүүлэхэд энд оруулна. Түүний матрицын бүх тайлбар шинэ цонхонд нээгдэнэ.</p>
+    <div class="row"><input id="find" maxlength="6" placeholder="ЖИШЭЭ: K7M2QX" style="text-transform: uppercase"><button id="find-go" class="main">Хайх</button></div>
+    <div id="found"></div>
+
+    <h2>Захиалгууд <span id="count" class="soft"></span></h2>
+    <div class="row filters" id="filters"></div>
+    <div id="list"></div>
+    <p class="row"><button id="notify">Мэдэгдэл зөвшөөрөх</button><button id="logout">Гарах</button></p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const STATUS = { new: 'Шинэ', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцалсан', done: 'Уулзалт болсон' };
+const GENDER = { male: 'Эрэгтэй', female: 'Эмэгтэй' };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let key = store.get('adminKey') || '';
+let filter = 'open';
+let known = null;   // codes seen at the last check, to tell what is new
+let bookings = [];
+
+const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, attrs); n.append(...kids); return n; };
+const dayText = (d) => (d || '').split('-').reverse().join('.');
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' } });
+  if (response.status === 401) { key = ''; store.set('adminKey', ''); showLogin('Нууц үг буруу байна.'); throw new Error('key'); }
+  return response.ok ? response.json() : null;
+}
+function showLogin(message = '') { $('app').hidden = true; $('login').hidden = false; $('login-error').textContent = message; }
+
+// a short two-tone chime, made in the browser (no sound file)
+function chime() {
+  try {
+    const ctx = new AudioContext();
+    [660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.22);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.22 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.22 + 0.5);
+      o.start(ctx.currentTime + i * 0.22); o.stop(ctx.currentTime + i * 0.22 + 0.55);
+    });
+  } catch {}
+}
+
+async function refresh() {
+  let list;
+  try { list = await api('/api/admin/bookings'); } catch { return; }
+  if (!list) return;
+  $('login').hidden = true; $('app').hidden = false;
+  bookings = list;
+  const fresh = known ? list.filter((b) => !known.has(b.code)) : [];
+  known = new Set(list.map((b) => b.code));
+  if (fresh.length) {
+    chime();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Шинэ захиалга', { body: fresh.map((b) => `${b.name || 'Нэргүй'} · ${dayText(b.day)} ${b.time}`).join('\n') });
+    }
+  }
+  const waiting = list.filter((b) => b.status === 'new').length;
+  document.title = waiting ? `(${waiting}) Захиалгын админ` : 'Захиалгын админ';
+  $('count').textContent = waiting ? `· ${waiting} шинэ` : '';
+  render();
+}
+
+function render() {
+  const groups = { open: ['new', 'moved', 'confirmed'], new: ['new'], all: Object.keys(STATUS) };
+  $('filters').replaceChildren(...[['open', 'Идэвхтэй'], ['new', 'Шинэ'], ['all', 'Бүгд']].map(([id, label]) => {
+    const b = el('button', { textContent: label }); b.setAttribute('aria-pressed', String(filter === id));
+    b.onclick = () => { filter = id; render(); }; return b;
+  }));
+  const shown = bookings.filter((b) => groups[filter].includes(b.status));
+  $('list').replaceChildren(...(shown.length ? shown.map(card) : [el('p', { className: 'soft', textContent: 'Захиалга алга.' })]));
+}
+
+function card(b) {
+  const box = el('div', { className: `card${b.status === 'new' ? ' new' : ''}` });
+  const badge = el('span', { className: `badge${b.status === 'new' ? ' new' : ''}`, textContent: STATUS[b.status] || b.status });
+  box.append(el('header', {}, el('span', { className: 'code', textContent: b.code }), badge,
+    el('b', { textContent: `${dayText(b.day)} · ${b.time}` }),
+    el('span', { textContent: `${b.name || 'Нэргүй'} · төрсөн ${dayText(b.birth)} · ${GENDER[b.gender] || ''}` })));
+  if (b.note) box.append(el('p', { className: 'note', textContent: b.note }));
+  const reply = el('textarea', { rows: 2, maxLength: 500, placeholder: 'Үйлчлүүлэгчид харагдах хариу (заавал биш)', value: b.reply || '' });
+  const day = el('input', { type: 'date', value: b.day });
+  const time = el('input', { type: 'time', value: b.time, step: 1800 });
+  const save = async (status) => {
+    const body = { status, reply: reply.value };
+    if (status === 'moved') { body.day = day.value; body.time = time.value; }
+    const updated = await api(`/api/admin/bookings/${b.code}`, { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
+    if (updated) { Object.assign(b, updated); render(); }
+  };
+  const open = el('a', { href: `/?vip=${b.code}`, target: '_blank', textContent: 'Матриц нээх' });
+  box.append(reply,
+    el('div', { className: 'row' },
+      el('button', { className: 'main', textContent: 'Баталгаажуулах', onclick: () => save('confirmed') }),
+      day, time, el('button', { textContent: 'Энэ цагийг санал болгох', onclick: () => save('moved') }),
+      el('button', { textContent: 'Цуцлах', onclick: () => save('declined') }),
+      el('button', { textContent: 'Уулзалт болсон', onclick: () => save('done') }), open),
+    el('p', { className: 'soft', textContent: `Ирсэн: ${(b.created || '').replace('T', ' ').slice(0, 16)} UTC` }));
+  return box;
+}
+
+$('enter').onclick = async () => { key = $('key').value; store.set('adminKey', key); known = null; await refresh(); };
+$('key').onkeydown = (e) => { if (e.key === 'Enter') $('enter').click(); };
+$('logout').onclick = () => { key = ''; store.set('adminKey', ''); showLogin(); };
+$('notify').onclick = () => { if ('Notification' in window) Notification.requestPermission(); chime(); };
+$('find-go').onclick = async () => {
+  const code = $('find').value.trim().toUpperCase();
+  $('found').replaceChildren();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { $('found').append(el('p', { className: 'error', textContent: 'Код 6 тэмдэгттэй.' })); return; }
+  const b = await api(`/api/admin/bookings/${code}`).catch(() => null);
+  if (!b) { $('found').append(el('p', { className: 'error', textContent: 'Ийм код олдсонгүй.' })); return; }
+  $('found').append(card(b));
+  window.open(`/?vip=${code}`, '_blank');
+};
+$('find').onkeydown = (e) => { if (e.key === 'Enter') $('find-go').click(); };
+
+if (key) refresh(); else showLogin();
+setInterval(() => { if (key) refresh(); }, 30000);
+</script>
+</body>
+</html>

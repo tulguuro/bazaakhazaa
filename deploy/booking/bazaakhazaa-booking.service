@@ -1,0 +1,16 @@
+# systemd unit for deploy/booking/server.py. The admin password lives in
+# /etc/bazaakhazaa-booking.env (BOOKING_ADMIN_KEY=...), never in git.
+[Unit]
+Description=bazaakhazaa.world VIP bookings
+After=network.target
+
+[Service]
+EnvironmentFile=/etc/bazaakhazaa-booking.env
+Environment=BOOKING_DB=/var/lib/bazaakhazaa/booking.db
+ExecStart=/usr/bin/python3 /var/www/bazaakhazaa/deploy/booking/server.py
+DynamicUser=yes
+StateDirectory=bazaakhazaa
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

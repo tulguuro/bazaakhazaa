@@ -62,7 +62,7 @@ const FRAMED = 47.7;
 // the frame (measured on v1-pair-matrix.mp4 by registering matrix-plate.png on it)
 const CLIP = { cx: 0.4911, cy: 0.4681, r: 0.367 };
 const film = $('film');
-const noIntro = query.has('skip') || query.has('demo') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const noIntro = query.has('skip') || query.has('demo') || query.has('vip') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (noIntro) $('filmbox').hidden = true;
 else {
   // a phone shows the film small and plays the lighter copy with ease
@@ -494,8 +494,9 @@ async function submit() {
   const stamp = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('.');
   // the journey's texts (several megabytes) wait until the figure has formed, so on a
   // phone they never compete with its picture; asking for the journey loads them at once
-  tier = 0; // a new reading starts free
-  person = { m, n, portrait: entry, keywords: energy?.keywords ?? [], character, gender, texts: null };
+  tier = vipTier; // a new reading starts free (an admin opening a booking sees it all)
+  const birth = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+  person = { birth, m, n, portrait: entry, keywords: energy?.keywords ?? [], character, gender, texts: null };
   const asked = person;
   setTimeout(() => { if (person === asked) personTexts(); }, 12000);
   matrix.setMatrix(m);
@@ -565,12 +566,13 @@ const ROUTE = [
   ...LINKS.map(([id, prop]) => ({ kind: 'link', id, prop, seats: LINK_POINTS[id] })),
   ...POINT_PAIRS.map(([p, q]) => ({ kind: 'pair', id: `${p}+${q}`, seats: [p, q] })),
   { kind: 'famous', id: 'famous', seats: ['centre'] },
+  { kind: 'booking', id: 'booking', seats: ['centre'] },
 ];
 // the list of every stop, shown in the same column as a stop's text
 const CONTENTS = { kind: 'contents', id: 'contents', seats: [] };
 const GROUPS = [
   ['Таны хөрөг', ['portrait']], ['Матрицын цэгүүд', ['place']], ['Бүлгүүд', ['tail', 'many', 'career', 'age', 'one']],
-  ['Зургаан холбоос', ['link']], ['Гол цэгүүдийн хослол', ['pair']], ['Алдартнууд', ['famous']],
+  ['Зургаан холбоос', ['link']], ['Гол цэгүүдийн хослол', ['pair']], ['Алдартнууд', ['famous']], ['VIP уулзалт', ['booking']],
 ];
 for (const stop of ROUTE) stop.group = GROUPS.find(([, kinds]) => kinds.includes(stop.kind))[0];
 // chapters that read several places and the combinations of their numbers
@@ -715,6 +717,7 @@ const PAID = ['personality', 'inner', 'core', 'comfort', 'partner', 'relationshi
   'talents', 'body-karma', 'soul-mission', 'soul-challenge', 'age-now'];
 const TIERS = ['Үнэгүй', 'Төлбөртэй тайлал', 'VIP'];
 let tier = 0;
+let vipTier = 0;
 const needOf = (id) => (PAID.includes(id) ? 1 : 2);
 const stopNeed = (stop) => {
   if (stop.kind === 'portrait' || stop.kind === 'famous' || stop.kind === 'contents') return 0;
@@ -729,13 +732,74 @@ function pay(level) {
 function lockBlock(title, level) {
   const section = block(title, '', [['', level === 1
     ? 'Энэ хэсэг төлбөртэй дэлгэрэнгүй тайлалд багтана.'
-    : 'Энэ хэсэг VIP багцад багтана. VIP багцын хувьд админтай холбогдож уулзах өдөр, цагаа тохирно.']]);
+    : 'Энэ хэсэг VIP багцад багтана. VIP багцад мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална.']]);
   section.classList.add('locked');
   const button = make('button', 'chapter__open', 'Төлбөр төлсөн');
   button.type = 'button';
   button.addEventListener('click', () => pay(level));
   section.append(make('h4', '', TIERS[level]), button);
   return section;
+}
+
+// ── VIP booking (deploy/booking/server.py behind /api/): the reader picks a day and
+// a time and gets a code. The admin confirms or answers in admin.html; the answer
+// shows here under the same code. The reader shows the code when coming in person.
+const BOOKING_STATUS = {
+  new: 'Хүлээгдэж байна', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцлагдсан', done: 'Уулзалт болсон',
+};
+const myCodes = () => { try { return JSON.parse(localStorage.getItem('bookings') ?? '[]'); } catch { return []; } };
+const keepCode = (code) => { try { localStorage.setItem('bookings', JSON.stringify([...new Set([code, ...myCodes()])])); } catch { /* private window */ } };
+const dayText = (day) => day.split('-').reverse().join('.');
+function field(label, input) {
+  const wrap = make('label', 'book-field', '');
+  wrap.append(make('span', '', label), input);
+  return wrap;
+}
+function bookingBlocks() {
+  const out = [];
+  // the reader's earlier bookings and what the admin answered
+  for (const code of myCodes()) {
+    const section = block(`Код ${code}`, '', []);
+    const line = make('p', '', 'Шалгаж байна…');
+    section.append(line);
+    out.push(section);
+    fetch(`/api/bookings/${code}`).then((r) => (r.ok ? r.json() : null)).then((b) => {
+      if (!b) { line.textContent = 'Энэ захиалга олдсонгүй.'; return; }
+      line.textContent = `${BOOKING_STATUS[b.status] ?? b.status} · ${dayText(b.day)}, ${b.time}`;
+      if (b.reply) section.append(make('p', 'md__sum', b.reply));
+    }).catch(() => { line.textContent = 'Холбогдож чадсангүй. Дараа дахин оролдоно уу.'; });
+  }
+  const form = block(myCodes().length ? 'Шинэ цаг захиалах' : 'Уулзах өдөр, цагаа сонгоно уу', '',
+    [['', 'Мэргэжлийн хүн таны матрицыг бүтнээр нь уншиж, биечлэн зөвлөгөө өгнө. Захиалгыг тань админ хүлээн авч баталгаажуулна.']]);
+  form.classList.add('booking');
+  const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 80, value: $('name').value.trim() });
+  const day = Object.assign(document.createElement('input'), { type: 'date', min: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
+  const time = document.createElement('select');
+  for (let h = 10; h <= 18; h += 1) time.append(new Option(`${h}:00`, `${h}:00`));
+  const note = Object.assign(document.createElement('textarea'), { rows: 3, maxLength: 500 });
+  const error = make('p', 'birth__error', '');
+  const send = make('button', 'chapter__open', 'Захиалах');
+  send.type = 'button';
+  send.addEventListener('click', async () => {
+    if (!day.value) { error.textContent = 'Өдрөө сонгоно уу.'; return; }
+    send.disabled = true;
+    error.textContent = '';
+    const response = await fetch('/api/bookings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.value, birth: person.birth, gender: person.gender, day: day.value, time: time.value, note: note.value }),
+    }).catch(() => null);
+    const booked = response?.ok ? await response.json() : null;
+    send.disabled = false;
+    if (!booked) { error.textContent = 'Захиалга илгээгдсэнгүй. Дахин оролдоно уу.'; return; }
+    keepCode(booked.code);
+    const done = block('Таны захиалга илгээгдлээ', '', [['', `Таны код: ${booked.code}`],
+      ['', 'Энэ кодыг хадгалаарай. Админ баталгаажуулсны дараа хариу нь энд гарна. Уулзалтад ирэхдээ кодоо үзүүлнэ.']]);
+    done.querySelector('p').className = 'blessing';
+    form.replaceWith(done);
+  });
+  form.append(field('Нэр', name), field('Өдөр', day), field('Цаг', time), field('Асуух зүйл', note), error, send);
+  out.push(form);
+  return out;
 }
 
 // the name of a stop in the contents, and the numbers it reads
@@ -749,6 +813,7 @@ function stopLabel(stop, texts) {
   if (stop.kind === 'link') return [texts.links[stop.id]?.name ?? stop.id, String(m[stop.prop].value)];
   if (stop.kind === 'pair') return [`${POINT_NAMES[stop.seats[0]]} ба ${POINT_NAMES[stop.seats[1]].toLowerCase()}`, numbers(stop.seats).replace(' · ', ' + ')];
   if (stop.kind === 'famous') return [texts.famous?.title ?? 'Алдартнууд', ''];
+  if (stop.kind === 'booking') return ['Уулзах цаг захиалах', ''];
   const name = nameOf(chapterOf(stop.id), texts);
   if (stop.kind === 'one') return [name, String(valueAt(m, stop.key))];
   if (stop.kind === 'age') return [name, ''];
@@ -874,6 +939,7 @@ function stopContent(stop, texts) {
     return [partOf(c.id), nameOf(c, texts), rewritten ? [mdBlock(numberName(n), '', rewritten)] : [para(c.asks, 'reading__ask'),
       block(numberName(n), '', entry ? fieldRows(entry) : [['', TALENTS[n].text]])]];
   }
+  if (stop.kind === 'booking') return ['VIP уулзалт', 'Уулзах цаг захиалах', bookingBlocks()];
   if (stop.kind === 'famous') {
     const n = m.points.centre;
     const people = texts.famous?.texts?.[n] ?? [];
@@ -1382,6 +1448,24 @@ else {
     world.tick(0);
     warmScene();
     startScreen();
+  }
+}
+// admin.html opens a booking's whole reading: ?vip=<code>, checked with the admin key
+// that admin.html keeps in this browser
+if (query.has('vip')) {
+  let key = '';
+  try { key = localStorage.getItem('adminKey') ?? ''; } catch { /* private window */ }
+  const response = await fetch(`/api/admin/bookings/${encodeURIComponent(query.get('vip'))}`, { headers: { 'X-Admin-Key': key } }).catch(() => null);
+  const booked = response?.ok ? await response.json() : null;
+  if (booked) {
+    const [y, mo, d] = booked.birth.split('-');
+    $('year').value = y; $('month').value = Number(mo); $('day').value = Number(d);
+    $('name').value = booked.name;
+    gender = booked.gender;
+    vipTier = 2;
+    await submit();
+    matrix.reveal(99);
+    enter('journey');
   }
 }
 if (query.has('demo')) {

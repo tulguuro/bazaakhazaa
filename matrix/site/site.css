@@ -311,3 +311,13 @@ html, body {
 .chapter.locked { padding: 18px 20px; border: 1px solid rgba(214, 178, 106, 0.35); border-radius: 10px; }
 .chapter.locked h4 { color: var(--gold); }
 .toc__tier { margin-left: 8px; font: 500 9px/1 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); opacity: 0.8; }
+/* the VIP booking form */
+.booking .book-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font: 500 10px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
+.booking input, .booking select, .booking textarea {
+  padding: 7px 4px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color-scheme: dark;
+  font: 400 16px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); outline: 0;
+}
+.booking select option { background: #0b0e18; }
+.booking textarea { resize: vertical; border: 1px solid var(--line); }
+.booking input:focus, .booking select:focus, .booking textarea:focus { border-color: var(--gold); }
+.booking .chapter__open { margin-top: 14px; }
