@@ -638,7 +638,7 @@ function loadTexts(g, m) {
     // the combinations: per context, the file of every first number that can occur there
     const contexts = [...POINT_PAIRS.map(([p, q]) => [`${p}+${q}`, [valueAt(m, p)]]),
       ...MANY.map((id) => [id, [...new Set(chapterOf(id).at.map((key) => valueAt(m, key)))]])];
-    const [index, rwEntries, chapters, links, own, generic, tails, careerPair, accents, famous] = await Promise.all([
+    const [index, rwEntries, chapters, links, own, generic, tails, careerPair, accents, famous, tailFamous, photos] = await Promise.all([
       get('rw-split/index'),
       Promise.all([...need].flatMap(([id, keys]) => [...keys].map((key) => get(`rw-split/${g}/${id}/${key}`).then((t) => [id, key, t])))),
       table([['decades-age', get(`by-gender/${g}/decades-age`).then((d) => d?.texts ?? {})]].map(([id, p]) => p.then((d) => [id, d]))),
@@ -647,6 +647,7 @@ function loadTexts(g, m) {
         .then((parts) => [context, Object.assign({}, ...parts.filter(Boolean))]))),
       table(Array.from({ length: 22 }, (_, k) => get(`pairs/${k + 1}`).then((d) => [k + 1, d?.pairs ?? {}]))),
       get('karmic-tails'), get(`rw-split/${g}/career/${career}`), get(`rw-split/${g}/career-accents`), get('famous-by-amin'),
+      get(`famous-tail-split/${TAIL_SEATS.map((key) => valueAt(m, key)).join('-')}`), get('famous-photos'),
     ]);
     const rw = {};
     for (const [id, key, text] of rwEntries) {
@@ -656,7 +657,7 @@ function loadTexts(g, m) {
     }
     for (const id of Object.keys(index?.names ?? {})) rw[id] ??= { name: index.names[id], texts: {} };
     rw.career = { pairs: careerPair ? { [career]: careerPair } : {}, accents: accents ?? {} };
-    return { rw, chapters, links, own, generic, tails, famous };
+    return { rw, chapters, links, own, generic, tails, famous, tailFamous, photos };
   })();
 }
 const make = (tag, cls, text) => {
@@ -705,6 +706,31 @@ function mdBlock(title, lead, md, seats = null) {
 const rwText = (texts, id, n) => texts.rw?.[id]?.texts?.[n];
 const nameOf = (c, texts) => texts?.rw?.[c.id]?.name || c.name;
 // a titled block that holds a list
+// famous people: those with a free picture as round portraits, the rest as a plain list
+function peopleBlock(title, people, texts) {
+  const section = block(title, '', []);
+  const photo = (p) => texts.photos?.[p.name];
+  const faces = make('div', 'faces', '');
+  for (const p of people.filter(photo)) {
+    const face = make('figure', 'face', '');
+    const img = new Image();
+    img.src = asset(`famous/${photo(p)}.webp`); img.alt = p.name; img.loading = 'lazy'; img.decoding = 'async';
+    face.append(img, make('b', '', p.name), make('small', '', p.who));
+    faces.append(face);
+  }
+  if (faces.children.length) section.append(faces);
+  const rest = people.filter((p) => !photo(p));
+  if (rest.length) {
+    const ul = make('ul', 'famous', '');
+    for (const p of rest) {
+      const li = make('li', '', '');
+      li.append(make('b', '', p.name), make('span', '', p.born.split('-').reverse().join('.')), make('small', '', p.who));
+      ul.append(li);
+    }
+    section.append(ul);
+  }
+  return section;
+}
 function listBlock(title, items, cls = 'reading__list') {
   const section = block(title, '', []);
   const ul = make('ul', cls, '');
@@ -907,6 +933,12 @@ function stopContent(stop, texts) {
         card.append(figureArt(numbers, 3));
         if (numbers) card.append(make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
         card.append(make('span', 'card__name', name));
+        const known = item.kind === 'tail' ? (texts.tailFamous ?? []).filter((p) => texts.photos?.[p.name]).slice(0, 4) : [];
+        if (known.length) {
+          const row = make('span', 'card__faces', '');
+          for (const p of known) { const img = new Image(); img.src = asset(`famous/${texts.photos[p.name]}.webp`); img.alt = p.name; img.title = p.name; img.loading = 'lazy'; row.append(img); }
+          card.append(row);
+        }
         if (need > tier) card.append(make('small', `toc__tier${need === 2 ? ' vip' : ''}`, need === 2 ? 'VIP' : 'Төлбөртэй'));
         card.addEventListener('click', () => goTo(item));
         grid.append(card);
@@ -929,6 +961,7 @@ function stopContent(stop, texts) {
     if (rewritten) {
       const name = texts.rw[c.id].names?.[code] ?? tail?.name ?? c.name;
       out.push(mdBlock(`${[...values].reverse().join(' ')} · ${name}`, '', rewritten, stop.seats));
+      if (texts.tailFamous?.length) out.push(peopleBlock('Ижил хослолтой алдартнууд', texts.tailFamous, texts));
       return [nameOf(c, texts), `${[...values].reverse().join('-')} · ${name}`, out];
     }
     if (deep?.headline) out.push(para(deep.headline, 'blessing'));
@@ -1026,11 +1059,7 @@ function stopContent(stop, texts) {
     for (const [region, title] of [['mongolia', 'Монгол'], ['world', 'Дэлхий']]) {
       const group = people.filter((p) => p.region === region);
       if (!group.length) continue;
-      out.push(listBlock(title, group.map((p) => {
-        const li = make('li', '', '');
-        li.append(make('b', '', p.name), make('span', '', p.born.split('-').reverse().join('.')), make('small', '', p.who));
-        return li;
-      }), 'famous'));
+      out.push(peopleBlock(title, group, texts));
     }
     return [numberName(n), texts.famous?.title ?? 'Алдартнууд', out];
   }

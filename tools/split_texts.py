@@ -6,6 +6,7 @@ which stalled phones while the figure of stars was forming).
   texts/rw/<g>/career.json      -> texts/rw-split/<g>/career/<T-M>.json + career-accents.json
   texts/rw/*/<id>.json names    -> texts/rw-split/index.json            (chapter and tail names)
   texts/pairs-ctx/<file>.json   -> texts/pairs-ctx-split/<file>/<a>.json (pairs whose key starts a-)
+  texts/famous-by-tail.json     -> texts/famous-tail-split/<code>.json  (no stories) + famous-photos.json
 
 The whole files stay: the PDF tools read them. Run after out/claude/rewrite/load_site.py.
 """
@@ -57,4 +58,18 @@ for path in glob.glob(os.path.join(ROOT, 'pairs-ctx', '*.json')):
         groups[key.split('-')[0]][key] = entry
     for first, pairs in groups.items():
         save(os.path.join(pout, name, f'{first}.json'), pairs); pcount += 1
+# famous people of one karmic tail, without the long stories; `photo` only where the
+# picture is public domain on Wikimedia Commons (checked 2026-12-02) and sits in assets/famous
+PHOTOS = set(f[:-5] for f in os.listdir(os.path.join(ROOT, '..', '..', 'assets', 'famous')))
+ids = {}
+for path in glob.glob(os.path.join(ROOT, 'famous', '*.json')):
+    for person in load(path):
+        if person['id'] in PHOTOS:
+            ids[person['name']] = person['id']
+save(os.path.join(ROOT, 'famous-photos.json'), ids)
+fout = os.path.join(ROOT, 'famous-tail-split')
+shutil.rmtree(fout, ignore_errors=True)
+for code, people in load(os.path.join(ROOT, 'famous-by-tail.json'))['texts'].items():
+    save(os.path.join(fout, f'{code}.json'), [{k: person[k] for k in ('name', 'born', 'who', 'region')} for person in people])
+print('famous photos', len(ids))
 print('rw files', count, '| pairs-ctx files', pcount)
