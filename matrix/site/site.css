@@ -10,6 +10,9 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Cormorant's own digits are old-style (uneven heights, off the line). Every `font:`
+   shorthand resets the setting, so it is forced everywhere. */
+* { font-variant-numeric: lining-nums !important; }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: #03050b; color: var(--ink); font-family: var(--sans);
@@ -197,28 +200,32 @@ html, body {
   font: 400 13px/1.4 var(--sans); color: var(--dim);
 }
 /* the chapters of one stop */
+/* read in the middle of the screen, where the eyes rest: one column of a comfortable
+   line length, the matrix dimmed behind it and showing at the sides */
 .reading {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(47vw, 660px); padding: 84px 48px 22px 110px;
-  display: flex; flex-direction: column;
-  background: linear-gradient(to right, rgba(3, 5, 11, 0), rgba(3, 5, 11, 0.86) 30%);
+  position: fixed; inset: 0; padding: 64px 24px 20px;
+  display: flex; flex-direction: column; align-items: center;
+  background: linear-gradient(to right, rgba(3, 5, 11, 0.4), rgba(3, 5, 11, 0.9) 26%, rgba(3, 5, 11, 0.9) 74%, rgba(3, 5, 11, 0.4));
   opacity: 0; transition: opacity 0.8s;
 }
+.reading__scroll, .reading__nav { width: min(620px, 100%); }
+.reading--toc .reading__scroll { width: min(980px, 100%); }
 .reading.on { opacity: 1; }
 /* the browser scrolls the text itself (on its own thread, smooth whatever the scene
    costs); the soft edges are two sticky shades, not a mask, so scrolling repaints nothing */
 .reading__scroll {
-  flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 0 0;
+  flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 8px;
   scrollbar-width: thin; scrollbar-color: rgba(244, 236, 220, 0.25) transparent;
 }
 .reading__scroll::before, .reading__scroll::after {
   content: ''; position: sticky; z-index: 1; display: block; pointer-events: none;
 }
-.reading__scroll::before { top: 0; height: 26px; margin-bottom: -8px; background: linear-gradient(rgb(3, 5, 11), rgba(3, 5, 11, 0)); }
-.reading__scroll::after { bottom: 0; height: 38px; margin-top: -4px; background: linear-gradient(rgba(3, 5, 11, 0), rgb(3, 5, 11)); }
+.reading__scroll::before { top: 0; height: 26px; margin-bottom: -8px; background: linear-gradient(rgba(3, 5, 11, 0.9), rgba(3, 5, 11, 0)); }
+.reading__scroll::after { bottom: 0; height: 38px; margin-top: -4px; background: linear-gradient(rgba(3, 5, 11, 0), rgba(3, 5, 11, 0.9)); }
 .reading__scroll { transition: opacity 0.3s ease; }
 .reading__scroll.swap { opacity: 0; transition-duration: 0.2s; }
-.reading .kicker { margin: 0; }
-.reading h2 { margin: 8px 0 26px; font: 600 clamp(36px, 4vw, 54px)/1.05 var(--serif); }
+.reading .kicker { margin: 0; text-align: center; }
+.reading h2 { margin: 8px 0 26px; font: 600 clamp(34px, 3.6vw, 50px)/1.08 var(--serif); text-align: center; }
 .chapter { margin: 0 0 38px; }
 .chapter h3 { margin: 0 0 4px; font: 600 28px/1.15 var(--serif); color: var(--gold); }
 .chapter__asks { margin: 0 0 6px; font: italic 500 18px/1.35 var(--serif); color: var(--dim); }
@@ -244,23 +251,57 @@ html, body {
 .scores i { height: 3px; border-radius: 2px; background: rgba(244, 236, 220, 0.14); overflow: hidden; }
 .scores b { display: block; height: 100%; background: var(--gold); }
 .scores small { font-size: 12px; color: var(--ink); text-align: right; }
-.toc { margin: 0 0 30px; }
-.toc h3 { margin: 0 0 6px; font: 600 24px/1.2 var(--serif); color: var(--gold); }
-.toc__row {
-  display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; column-gap: 14px;
-  width: 100%; padding: 11px 0; background: none; border: 0; border-bottom: 1px solid rgba(244, 236, 220, 0.1); cursor: pointer;
-  font: 400 15px/1.35 var(--sans); color: var(--ink); text-align: left; transition: color 0.2s, background 0.2s;
+/* The look of an old star chart (the owner's references, 2026-12-02): fine gold lines,
+   round emblems on an orbit, plates in a double frame with marked corners. No boxes
+   with rounded corners. */
+.toc, .pack {
+  position: relative; border: 1px solid rgba(232, 199, 140, 0.38); outline: 1px solid rgba(232, 199, 140, 0.14); outline-offset: 5px;
+  background:
+    linear-gradient(var(--gold), var(--gold)) 0 0 / 5px 5px no-repeat, linear-gradient(var(--gold), var(--gold)) 100% 0 / 5px 5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) 0 100% / 5px 5px no-repeat, linear-gradient(var(--gold), var(--gold)) 100% 100% / 5px 5px no-repeat,
+    rgba(6, 6, 14, 0.55);
 }
-.toc__row:hover, .toc__row:focus-visible { color: var(--gold); background: rgba(232, 199, 140, 0.05); outline: 0; }
-/* the numbers first, in one column the same width on every row */
-.toc__row em {
-  grid-column: 1; grid-row: 1; font: 600 13px/1 var(--sans); font-style: normal; font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.toc { margin: 22px 8px 46px; padding: 0 16px 22px; }
+.toc h3, .pack h3 {
+  width: fit-content; margin: 0 auto 18px; padding: 0 16px; transform: translateY(-50%); background: #05060c;
+  font: 600 19px/1.2 var(--serif); letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); text-align: center; white-space: nowrap;
 }
-.toc__row span { grid-column: 2; grid-row: 1; }
+.toc h3::before, .toc h3::after, .pack h3::before, .pack h3::after { content: '✦'; margin: 0 12px; font-size: 0.6em; vertical-align: 0.2em; opacity: 0.8; }
+.reading--toc h2 { letter-spacing: 0.14em; text-transform: uppercase; }
+.toc__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 10px; }
+/* one stop: the figure of its number as a round emblem, the number, the name */
+.card {
+  display: flex; flex-direction: column; align-items: center; width: 168px; padding: 0 4px; background: none; border: 0; cursor: pointer;
+  color: var(--ink); text-align: center;
+}
+.card:focus-visible { outline: 0; }
+.art { --d: 124px; position: relative; display: flex; justify-content: center; align-items: center; height: calc(var(--d) + 22px); }
+.art img {
+  flex: none; width: var(--d); height: var(--d); border-radius: 50%; object-fit: cover; background: #150c22;
+  border: 1px solid rgba(232, 199, 140, 0.6); transition: border-color 0.25s, box-shadow 0.25s;
+}
+.art--2 img { width: calc(var(--d) * 0.68); height: calc(var(--d) * 0.68); }
+.art--2 img + img { margin-left: calc(var(--d) * -0.14); }
+.art--3 img { width: calc(var(--d) * 0.5); height: calc(var(--d) * 0.5); }
+.art--3 img + img { margin-left: calc(var(--d) * -0.1); }
+/* the orbit around a single emblem, with one point of light on it */
+.art--1::before, .art--none::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--d) + 16px); height: calc(var(--d) + 16px);
+  transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed rgba(232, 199, 140, 0.34);
+}
+.art--1::after {
+  content: ''; position: absolute; left: 50%; top: 0.5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 8px var(--gold);
+}
+.art--none::after { content: '✦'; font-size: calc(var(--d) * 0.2); color: var(--gold); opacity: 0.8; }
+.card:hover .art img, .card:focus-visible .art img { border-color: var(--gold); box-shadow: 0 0 20px rgba(232, 199, 140, 0.35); }
+.card__num { margin-top: 8px; font: 600 32px/1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0.02em; color: var(--gold); }
+.card__num.long { font-size: 24px; margin-top: 12px; }
+.card__name { margin-top: 6px; font: 500 11px/1.5 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: rgba(244, 236, 220, 0.86); }
+.card.locked .art img { opacity: 0.55; }
 /* a closed row: a small lock and the package it belongs to, in plain words */
 .toc__tier {
-  grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px;
   font: 500 12px/1 var(--sans); color: var(--dim); white-space: nowrap;
 }
 .toc__tier::before {
@@ -269,7 +310,16 @@ html, body {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.5 0h3V3.5a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .toc__tier.vip { color: var(--gold); }
-.reading__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 12px; }
+.card .toc__tier { margin-top: 6px; font-size: 11px; }
+/* the same emblem at the top of a stop's own page */
+.hero { display: flex; flex-direction: column; align-items: center; margin: 0 0 14px; }
+.hero:empty { display: none; }
+.hero .art { --d: 180px; }
+.hero .art--none { display: none; }
+.hero .card__num { margin-top: 10px; font-size: 44px; }
+.hero .card__num.long { font-size: 32px; }
+.hero__names { margin-top: 6px; font: 500 11px/1.4 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.reading__nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding-top: 12px; }
 #r-count { font: 500 11px/1 var(--sans); letter-spacing: 0.14em; color: var(--dim); }
 
 @media (max-width: 640px) {
@@ -318,19 +368,62 @@ html, body {
 }
 @media (max-width: 860px) {
   .reading {
-    top: auto; left: 0; width: auto; height: 60vh; padding: 44px 20px 12px;
+    inset: auto 0 0 0; height: 60vh; padding: 44px 20px 12px; align-items: stretch;
     background: linear-gradient(rgba(3, 5, 11, 0), rgba(3, 5, 11, 0.92) 12%);
   }
   .reading h2 { margin-bottom: 18px; font-size: 34px; }
+  .reading--toc { height: 100dvh; padding-top: 62px; background: rgba(3, 5, 11, 0.94); }
+  .reading__scroll { padding: 0; }
+  .toc h3, .pack h3 { max-width: calc(100% - 24px); padding: 0 8px; font-size: 15px; letter-spacing: 0.14em; white-space: normal; }
+  .toc h3::before, .toc h3::after, .pack h3::before, .pack h3::after { margin: 0 7px; }
+  .toc { margin: 22px 7px 40px; padding: 0 4px 18px; }
+
+  .toc__grid { gap: 18px 0; } .card { width: 50%; } .art { --d: 104px; }
+  .hero .art { --d: 108px; } .hero .card__num { font-size: 32px; }
   .chapter h3 { font-size: 24px; }
 }
 /* rewritten chapters (texts/rw): readable subheadings, space between paragraphs */
-.chapter.md h4 { margin: 22px 0 6px; font: 500 19px/1.3 var(--serif); letter-spacing: 0; text-transform: none; color: var(--gold); }
-.chapter.md p:not(.chapter__asks) + p { margin-top: 12px; }
-.chapter.md .md__sum { margin-top: 10px; font: italic 500 18px/1.5 var(--serif); color: var(--gold); }
+.chapter h3, .chapter__asks { text-align: center; }
+/* a subheading sits between two fine lines that fade outwards, as on a chart */
+.chapter.md h4 {
+  display: flex; align-items: center; gap: 16px; margin: 30px 0 12px;
+  font: 600 15px/1.3 var(--serif); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); text-align: center;
+}
+.chapter.md h4::before, .chapter.md h4::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, transparent, rgba(232, 199, 140, 0.45)); }
+.chapter.md h4::after { transform: scaleX(-1); }
+.chapter.md p:not(.chapter__asks) { font-size: 16px; line-height: 1.75; }
+.chapter.md p:not(.chapter__asks) + p { margin-top: 14px; }
+/* the summary: a small plate in the same double frame */
+.chapter.md .md__sum {
+  margin: 16px 6px 8px; padding: 14px 20px; text-align: center; font: italic 500 19px/1.5 var(--serif); color: var(--gold);
+  border: 1px solid rgba(232, 199, 140, 0.38); outline: 1px solid rgba(232, 199, 140, 0.14); outline-offset: 5px;
+}
 .chapter.md p b { font-weight: 600; color: var(--gold); }
-.chapter.locked { padding: 18px 20px; border: 1px solid rgba(214, 178, 106, 0.35); border-radius: 10px; }
-.chapter.locked h4 { color: var(--gold); }
+/* the way into the paid parts: the whole journey as dots, then each package with
+   everything it opens */
+.gate { margin: 4px 0 30px; }
+.gate__lead { margin: 0 0 14px; font: italic 500 21px/1.4 var(--serif); text-align: center; }
+.gate__map { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 440px; margin: 0 auto 26px; }
+.gate__map i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(244, 236, 220, 0.3); }
+.gate__map i.vip { border-color: rgba(232, 199, 140, 0.75); }
+.gate__map i.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(232, 199, 140, 0.6); }
+.gate__packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; align-items: start; padding: 14px 8px 8px; }
+.pack { padding: 0 22px 12px; text-align: center; }
+.pack--here { border-color: rgba(232, 199, 140, 0.8); }
+.pack h3 { font-size: 21px; margin-bottom: 0; }
+.pack__sub { margin: 0 auto 16px; max-width: 34ch; font: 400 13px/1.55 var(--sans); color: var(--dim); }
+.pack h4 { margin: 20px 0 4px; font: 500 10px/1 var(--sans); letter-spacing: 0.26em; text-transform: uppercase; color: var(--dim); text-align: left; }
+.pack__row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(244, 236, 220, 0.07); font: 400 14px/1.35 var(--sans); text-align: left; }
+.pack__row:last-child { border-bottom: 0; }
+.pack__row span { min-width: 0; }
+.pack__row b { font: 600 19px/1 var(--serif); color: var(--gold); white-space: nowrap; }
+.pack__row.here span { color: var(--gold); }
+.pack__row .art { --d: 32px; flex: none; min-width: 32px; height: 32px; }
+.pack__row .art--2 img, .pack__row .art--3 img { width: 32px; height: 32px; }
+.pack__row .art img + img { margin-left: -12px; }
+.pack__row .art::before, .pack__row .art--1::after { display: none; }
+.pack__row .art--none { border-radius: 50%; border: 1px dashed rgba(232, 199, 140, 0.3); }
+.pack__row .art--none::after { font-size: 11px; }
 /* the VIP booking form */
 .booking .book-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font: 500 10px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
 .booking input, .booking select, .booking textarea {
@@ -341,3 +434,11 @@ html, body {
 .booking textarea { resize: vertical; border: 1px solid var(--line); }
 .booking input:focus, .booking select:focus, .booking textarea:focus { border-color: var(--gold); }
 .booking .chapter__open { margin-top: 14px; }
+@media (max-width: 860px) {
+  .gate__lead { font-size: 18px; }
+  .gate__map { gap: 6px; max-width: 290px; }
+  .gate__packs { padding: 14px 7px 8px; }
+  .pack { padding: 0 14px 12px; }
+  .pack h3 { font-size: 14px; letter-spacing: 0.1em; }
+  .chapter.md h4 { font-size: 14px; letter-spacing: 0.14em; gap: 10px; }
+}

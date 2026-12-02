@@ -760,19 +760,41 @@ function pay(level) {
   tier = Math.max(tier, level);
   if (current) goTo(current);
 }
-// one lock per stop (owner, 2026-12-02): the closed chapters listed, one button
+// The way into the paid parts (owner, 2026-12-02): one lock per stop, and it shows the
+// whole of what each package opens for this reader, stop by stop with their own numbers
+// and figures, so nothing about the package is left to guess.
+let gateTexts = null;
 function lockBlock(titles, level) {
-  const section = block(TIERS[level], '', [['', level === 1
-    ? 'Эдгээр бүлэг төлбөртэй дэлгэрэнгүй тайлалд багтана.'
-    : 'Эдгээр бүлэг VIP багцад багтана. VIP багцад мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална.']]);
-  section.classList.add('locked');
-  const list = make('ul', 'reading__list', '');
-  list.append(...[].concat(titles).map((t) => make('li', '', t)));
-  const button = make('button', 'chapter__open', 'Төлбөр төлөх');
-  button.type = 'button';
-  button.addEventListener('click', () => pay(level));
-  section.append(list, button);
-  return section;
+  const stops = route();
+  const gate = make('section', 'gate', '');
+  const open = stops.filter((s) => stopNeed(s) <= tier).length;
+  const map = make('div', 'gate__map', '');
+  for (const s of stops) map.append(make('i', stopNeed(s) <= tier ? 'on' : stopNeed(s) === 2 ? 'vip' : '', ''));
+  gate.append(make('p', 'gate__lead', `Таны тайллын ${stops.length} бүлгээс ${open} нь нээлттэй байна`), map);
+  const packs = make('div', 'gate__packs', '');
+  for (const lvl of [1, 2].filter((l) => l > tier)) {
+    const items = stops.filter((s) => stopNeed(s) === lvl);
+    const pack = make('div', `pack${lvl === level ? ' pack--here' : ''}`, '');
+    pack.append(make('h3', '', TIERS[lvl]));
+    pack.append(make('p', 'pack__sub', lvl === 1
+      ? `Ерөнхий дэлгэрэнгүй тайлал, ${items.length} бүлэг`
+      : `${tier < 1 ? 'Төлбөртэй тайллын бүх бүлэг, дээр нь ' : ''}${items.length} бүлэг. Мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална`));
+    const button = make('button', 'cta cta--small', 'Төлбөр төлөх');
+    button.type = 'button';
+    button.addEventListener('click', () => pay(lvl));
+    pack.append(button);
+    let group = '';
+    for (const item of items) {
+      if (item.group !== group) { group = item.group; pack.append(make('h4', '', group)); }
+      const [name, numbers] = gateTexts ? stopLabel(item, gateTexts) : [item.id, ''];
+      const row = make('div', `pack__row${item === current ? ' here' : ''}`, '');
+      row.append(figureArt(numbers, 3), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
+      pack.append(row);
+    }
+    packs.append(pack);
+  }
+  gate.append(packs);
+  return gate;
 }
 
 // ── VIP booking (deploy/booking/server.py behind /api/): the reader picks a day and
@@ -855,6 +877,20 @@ function stopLabel(stop, texts) {
   return [name, numbers(stop.seats)];
 }
 
+// the pictures of the figures behind a stop's numbers, side by side (the figure of a
+// number is its face: a number is never shown bare, like a page number)
+function figureArt(numbers, most) {
+  const art = make('div', 'art', '');
+  const seen = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].filter((n) => PICTURES.has(n)).slice(0, most);
+  for (const n of seen) {
+    const img = new Image();
+    img.src = asset(`figures/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
+    art.append(img);
+  }
+  art.classList.add(seen.length ? `art--${seen.length}` : 'art--none');
+  return art;
+}
+
 // what one stop says: [kicker, title, blocks]
 function stopContent(stop, texts) {
   const m = subject();
@@ -862,15 +898,20 @@ function stopContent(stop, texts) {
     return [mode === 'couple' ? couple.names.join(' + ') : 'Аялал', 'Агуулга', [...new Set(route().map((s) => s.group))].map((title) => {
       const section = make('section', 'toc', '');
       section.append(make('h3', '', title));
+      const grid = make('div', 'toc__grid', '');
       for (const item of route().filter((s) => s.group === title)) {
         const [name, numbers] = stopLabel(item, texts);
-        const row = make('button', 'toc__row', '');
-        row.type = 'button';
-        row.append(make('span', '', name), make('em', '', numbers));
-        if (stopNeed(item) > tier) row.append(make('small', `toc__tier${stopNeed(item) === 2 ? ' vip' : ''}`, stopNeed(item) === 2 ? 'VIP' : 'Төлбөртэй'));
-        row.addEventListener('click', () => goTo(item));
-        section.append(row);
+        const need = stopNeed(item);
+        const card = make('button', `card${need > tier ? ' locked' : ''}`, '');
+        card.type = 'button';
+        card.append(figureArt(numbers, 3));
+        if (numbers) card.append(make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
+        card.append(make('span', 'card__name', name));
+        if (need > tier) card.append(make('small', `toc__tier${need === 2 ? ' vip' : ''}`, need === 2 ? 'VIP' : 'Төлбөртэй'));
+        card.addEventListener('click', () => goTo(item));
+        grid.append(card);
       }
+      section.append(grid);
       return section;
     })];
   }
@@ -1051,6 +1092,7 @@ function stopContent(stop, texts) {
 
 let current = null; // the stop being read
 async function goTo(stop) {
+  if (stop && mode !== 'couple' && !person) return; // pressed before the matrix is worked out
   current = stop;
   matrix.focus = stop && stop.kind !== 'portrait' ? stop.seats : null;
   matrix.setBeam(stop ? stop.beam ?? (stop.seats.length === 2 ? stop.seats : null) : null);
@@ -1075,12 +1117,24 @@ async function goTo(stop) {
   show(reading);
   const texts = await (mode === 'couple' ? couple.texts : personTexts());
   if (current !== stop) return;
+  gateTexts = texts;
   let [kicker, title, blocks] = stopContent(stop, texts);
   // a stop wholly above the person's tier shows only its lock (places and the age
   // chapter lock chapter by chapter inside stopContent)
   if (mode !== 'couple' && !['place', 'age'].includes(stop.kind) && stopNeed(stop) > tier) blocks = [lockBlock(title, stopNeed(stop))];
   $('r-kicker').textContent = kicker;
   $('r-title').textContent = title;
+  reading.classList.toggle('reading--toc', stop === CONTENTS || (blocks.length === 1 && blocks[0].classList?.contains('gate')));
+  const hero = $('r-hero');
+  hero.replaceChildren();
+  if (stop !== CONTENTS && mode !== 'couple') {
+    const numbers = stopLabel(stop, texts)[1];
+    if (numbers) {
+      hero.append(figureArt(numbers, 3), make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
+      const names = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].slice(0, 3).map((n) => FIGURES[n]?.name).filter(Boolean);
+      hero.append(make('small', 'hero__names', names.join(' · ')));
+    }
+  }
   body.append(...blocks);
   scroll.scrollTop = 0;
   scroll.classList.remove('swap');
@@ -1246,7 +1300,7 @@ function interactive(dt) {
   const wide = W > 860;
   const reads = current && !reading.hidden;
   view.wantBottom = reads ? (wide ? 0 : reading.offsetHeight * 0.9) : el && !el.hidden ? el.offsetHeight + 8 : 0;
-  view.wantSide = reads && wide ? reading.offsetWidth * 0.5 : 0;
+  view.wantSide = 0; // the text is read in the middle of the screen, the matrix behind it
   // The view follows its goal through a halfway point that follows the goal in the
   // same way: each move sets off from rest and comes to rest, without the jolt of a
   // move that starts at full speed (after the film, and from one stop to the next).
