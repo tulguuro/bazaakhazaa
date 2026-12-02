@@ -931,11 +931,12 @@ function lockBlock(titles, level) {
     pack.append(make('h3', '', TIERS[lvl]));
     pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
     const topics = topicList(items, lvl === 2 && tier < 1);
-    // the couple's reading belongs to the paid reading (owner, 2026-12-03)
-    if (lvl === 1 && mode !== 'couple') {
+    // the couple's reading belongs to the paid reading and to VIP (owner, 2026-12-03)
+    if (mode !== 'couple') {
       const li = make('li', '', 'Хосын зурхай');
       li.append(make('small', '', 'хосын матриц, тохирол'));
-      topics.append(li);
+      // before the booked meeting, which stays the last line of VIP
+      topics.insertBefore(li, [...topics.children].find((row) => row.textContent.startsWith('Мэргэжлийн')) ?? null);
     }
     pack.append(topics);
     // the paid reading has its price; VIP is arranged in person, so it has none

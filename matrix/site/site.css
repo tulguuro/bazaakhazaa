@@ -449,11 +449,12 @@ html, body {
 .chapter.md p:not(.chapter__asks) { font-size: 16px; line-height: 1.75; }
 .chapter.md p:not(.chapter__asks) + p { margin-top: 14px; }
 /* the summary: a small plate in the same double frame */
-.chapter.md .md__sum {
-  margin: 16px 6px 8px; padding: 14px 20px; text-align: center; font: italic 500 19px/1.5 var(--serif); color: var(--gold);
+.chapter.md p.md__sum {
+  margin: 16px 6px 8px; padding: 16px 22px; text-align: center; font: italic 500 21px/1.5 var(--serif); color: var(--gold);
   border: 1px solid rgba(232, 199, 140, 0.38); outline: 1px solid rgba(232, 199, 140, 0.14); outline-offset: 5px;
 }
 .chapter.md p b { font-weight: 600; color: var(--gold); }
+@media (max-width: 640px) { .chapter.md p.md__sum { margin: 14px 2px 6px; padding: 14px 16px; font-size: 19px; } }
 /* the way into the paid parts: the whole journey as dots, then each package with
    everything it opens */
 .offer {
