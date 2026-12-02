@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="matrix/site/site.css?v=112">
+  <link rel="stylesheet" href="matrix/site/site.css?v=113">
   <!-- The server lets browsers keep scripts for an hour. Raise every ?v= number
        on this page together when any script or the style sheet changes, so a
        visitor never runs a new file against an old one. -->
@@ -17,18 +17,18 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./matrix/site/world.js": "./matrix/site/world.js?v=112",
-        "./matrix/site/matrix3d.js": "./matrix/site/matrix3d.js?v=112",
-        "./matrix/site/gfx.js": "./matrix/site/gfx.js?v=112",
-        "./matrix/site/sound.js": "./matrix/site/sound.js?v=112",
-        "./matrix/site/backdrop.js": "./matrix/site/backdrop.js?v=112",
-        "./matrix/site/figures.js": "./matrix/site/figures.js?v=112",
-        "./matrix/matrix.js": "./matrix/matrix.js?v=112",
-        "./matrix/draw.js": "./matrix/draw.js?v=112",
-        "./matrix/talents.js": "./matrix/talents.js?v=112",
-        "./matrix/chapters.js": "./matrix/chapters.js?v=112",
-        "./matrix/report.js": "./matrix/report.js?v=112",
-        "./matrix/couple.js": "./matrix/couple.js?v=112"
+        "./matrix/site/world.js": "./matrix/site/world.js?v=113",
+        "./matrix/site/matrix3d.js": "./matrix/site/matrix3d.js?v=113",
+        "./matrix/site/gfx.js": "./matrix/site/gfx.js?v=113",
+        "./matrix/site/sound.js": "./matrix/site/sound.js?v=113",
+        "./matrix/site/backdrop.js": "./matrix/site/backdrop.js?v=113",
+        "./matrix/site/figures.js": "./matrix/site/figures.js?v=113",
+        "./matrix/matrix.js": "./matrix/matrix.js?v=113",
+        "./matrix/draw.js": "./matrix/draw.js?v=113",
+        "./matrix/talents.js": "./matrix/talents.js?v=113",
+        "./matrix/chapters.js": "./matrix/chapters.js?v=113",
+        "./matrix/report.js": "./matrix/report.js?v=113",
+        "./matrix/couple.js": "./matrix/couple.js?v=113"
       }
     }
   </script>
@@ -66,32 +66,37 @@
   <form id="form" class="birth" hidden novalidate>
     <p class="birth__lead">Төрсөн өдрөө оруулна уу</p>
     <div class="birth__row">
-      <label><span>Он</span><input id="year" inputmode="numeric" maxlength="4" autocomplete="off"></label>
-      <label><span>Сар</span><input id="month" inputmode="numeric" maxlength="2" autocomplete="off"></label>
-      <label><span>Өдөр</span><input id="day" inputmode="numeric" maxlength="2" autocomplete="off"></label>
-      <label class="wide"><span>Овог</span><input id="clan" autocomplete="off"></label>
-      <label class="wide"><span>Эцгийн нэр</span><input id="father" autocomplete="off"></label>
-      <label class="wide"><span>Нэр</span><input id="name" autocomplete="off"></label>
+      <div class="date" role="group" aria-label="Төрсөн он, сар, өдөр">
+        <label class="date__year"><span>Он</span><input id="year" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
+        <label><span>Сар</span><input id="month" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+        <label><span>Өдөр</span><input id="day" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+      </div>
+      <label class="field"><span>Эцгийн нэр</span><input id="father" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>Нэр</span><input id="name" autocomplete="off" enterkeyhint="done"></label>
       <div class="gender" role="radiogroup" aria-label="Хүйс">
         <button type="button" role="radio" aria-checked="false" data-g="male">Эрэгтэй</button>
         <button type="button" role="radio" aria-checked="false" data-g="female">Эмэгтэй</button>
       </div>
-      <button type="submit" class="cta">Матрицаа нээх</button>
     </div>
     <p id="error" class="birth__error" role="alert"></p>
+    <button type="submit" class="cta cta--main">Матрицаа нээх</button>
   </form>
 
-  <form id="form2" class="birth" hidden novalidate>
+  <form id="form2" class="birth birth--pair" hidden novalidate>
     <p class="birth__lead">Хосынхоо төрсөн өдрийг оруулна уу</p>
     <div class="birth__row">
-      <label><span>Он</span><input id="year2" inputmode="numeric" maxlength="4" autocomplete="off"></label>
-      <label><span>Сар</span><input id="month2" inputmode="numeric" maxlength="2" autocomplete="off"></label>
-      <label><span>Өдөр</span><input id="day2" inputmode="numeric" maxlength="2" autocomplete="off"></label>
-      <label class="wide"><span>Нэр</span><input id="name2" autocomplete="off"></label>
-      <button type="submit" class="cta">Тохирлыг нээх</button>
-      <button id="back" class="ghost" type="button">Буцах</button>
+      <div class="date" role="group" aria-label="Хосын төрсөн он, сар, өдөр">
+        <label class="date__year"><span>Он</span><input id="year2" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
+        <label><span>Сар</span><input id="month2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+        <label><span>Өдөр</span><input id="day2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+      </div>
+      <label class="field"><span>Нэр</span><input id="name2" autocomplete="off" enterkeyhint="done"></label>
     </div>
     <p id="error2" class="birth__error" role="alert"></p>
+    <div class="birth__actions">
+      <button type="submit" class="cta cta--main">Тохирлыг нээх</button>
+      <button id="back" class="ghost" type="button">Буцах</button>
+    </div>
   </form>
 
   <section id="amin" class="amin" hidden>
@@ -151,6 +156,6 @@
     </div>
   </div>
 
-  <script type="module" src="matrix/site/main.js?v=112"></script>
+  <script type="module" src="matrix/site/main.js?v=113"></script>
 </body>
 </html>

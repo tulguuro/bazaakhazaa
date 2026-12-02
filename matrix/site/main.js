@@ -513,7 +513,7 @@ async function submit() {
   matrix.setMatrix(m);
   matrix.setFigurePoints(stars);
   view.hasFigure = Boolean(stars);
-  $('who').textContent = [$('clan').value.trim(), $('father').value.trim(), name, stamp].filter(Boolean).join(' · ');
+  $('who').textContent = [$('father').value.trim(), name, stamp].filter(Boolean).join(' · ');
   $('amin-kicker').textContent = name ? `${name}, таны амин тоо` : 'Таны амин тоо';
   $('amin-title').textContent = entry?.title ?? TALENTS[n].name;
   $('amin-name').textContent = `${n} · ${TALENTS[n].name}`;
@@ -531,6 +531,23 @@ async function submit() {
 }
 
 form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+// the date is typed in one go: digits only, a full part passes on to the next one, and
+// deleting in an empty part steps back
+for (const ids of [['year', 'month', 'day', 'father'], ['year2', 'month2', 'day2', 'name2']]) {
+  ids.slice(0, 3).forEach((id, k) => {
+    const input = $(id);
+    input.addEventListener('input', () => {
+      const digits = input.value.replace(/\D/g, '').slice(0, input.maxLength);
+      if (digits !== input.value) input.value = digits;
+      // a month or a day is full at two digits, or at one that cannot start a longer number
+      const full = digits.length === input.maxLength || (k === 1 && Number(digits) > 1) || (k === 2 && Number(digits) > 3);
+      if (full && document.activeElement === input) $(ids[k + 1]).focus();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !input.value && k > 0) { e.preventDefault(); $(ids[k - 1]).focus(); }
+    });
+  });
+}
 for (const button of document.querySelectorAll('.gender button')) {
   button.addEventListener('click', () => {
     gender = button.dataset.g;
