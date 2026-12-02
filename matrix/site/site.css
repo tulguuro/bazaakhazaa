@@ -204,12 +204,17 @@ html, body {
   opacity: 0; transition: opacity 0.8s;
 }
 .reading.on { opacity: 1; }
+/* the browser scrolls the text itself (on its own thread, smooth whatever the scene
+   costs); the soft edges are two sticky shades, not a mask, so scrolling repaints nothing */
 .reading__scroll {
-  flex: 1; overflow-y: auto; padding: 18px 16px 34px 0;
+  flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 0 0;
   scrollbar-width: thin; scrollbar-color: rgba(244, 236, 220, 0.25) transparent;
-  -webkit-mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 38px), transparent);
-  mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 38px), transparent);
 }
+.reading__scroll::before, .reading__scroll::after {
+  content: ''; position: sticky; z-index: 1; display: block; pointer-events: none;
+}
+.reading__scroll::before { top: 0; height: 26px; margin-bottom: -8px; background: linear-gradient(rgb(3, 5, 11), rgba(3, 5, 11, 0)); }
+.reading__scroll::after { bottom: 0; height: 38px; margin-top: -4px; background: linear-gradient(rgba(3, 5, 11, 0), rgb(3, 5, 11)); }
 .reading__scroll { transition: opacity 0.3s ease; }
 .reading__scroll.swap { opacity: 0; transition-duration: 0.2s; }
 .reading .kicker { margin: 0; }
@@ -242,12 +247,28 @@ html, body {
 .toc { margin: 0 0 30px; }
 .toc h3 { margin: 0 0 6px; font: 600 24px/1.2 var(--serif); color: var(--gold); }
 .toc__row {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 16px; width: 100%; padding: 10px 0;
-  background: none; border: 0; border-bottom: 1px solid rgba(244, 236, 220, 0.12); cursor: pointer;
-  font: 400 15px/1.3 var(--sans); color: var(--ink); text-align: left; transition: color 0.2s;
+  display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; column-gap: 14px;
+  width: 100%; padding: 11px 0; background: none; border: 0; border-bottom: 1px solid rgba(244, 236, 220, 0.1); cursor: pointer;
+  font: 400 15px/1.35 var(--sans); color: var(--ink); text-align: left; transition: color 0.2s, background 0.2s;
 }
-.toc__row:hover, .toc__row:focus-visible { color: var(--gold); outline: 0; }
-.toc__row em { font: 500 12px/1 var(--sans); letter-spacing: 0.06em; color: var(--dim); white-space: nowrap; }
+.toc__row:hover, .toc__row:focus-visible { color: var(--gold); background: rgba(232, 199, 140, 0.05); outline: 0; }
+/* the numbers first, in one column the same width on every row */
+.toc__row em {
+  grid-column: 1; grid-row: 1; font: 600 13px/1 var(--sans); font-style: normal; font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.toc__row span { grid-column: 2; grid-row: 1; }
+/* a closed row: a small lock and the package it belongs to, in plain words */
+.toc__tier {
+  grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; gap: 5px;
+  font: 500 12px/1 var(--sans); color: var(--dim); white-space: nowrap;
+}
+.toc__tier::before {
+  content: ''; width: 10px; height: 12px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.5 0h3V3.5a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.5 0h3V3.5a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.toc__tier.vip { color: var(--gold); }
 .reading__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 12px; }
 #r-count { font: 500 11px/1 var(--sans); letter-spacing: 0.14em; color: var(--dim); }
 
@@ -310,7 +331,6 @@ html, body {
 .chapter.md p b { font-weight: 600; color: var(--gold); }
 .chapter.locked { padding: 18px 20px; border: 1px solid rgba(214, 178, 106, 0.35); border-radius: 10px; }
 .chapter.locked h4 { color: var(--gold); }
-.toc__tier { margin-left: 8px; font: 500 9px/1 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); opacity: 0.8; }
 /* the VIP booking form */
 .booking .book-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font: 500 10px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
 .booking input, .booking select, .booking textarea {

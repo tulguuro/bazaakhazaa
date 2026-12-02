@@ -867,7 +867,7 @@ function stopContent(stop, texts) {
         const row = make('button', 'toc__row', '');
         row.type = 'button';
         row.append(make('span', '', name), make('em', '', numbers));
-        if (stopNeed(item) > tier) row.append(make('small', 'toc__tier', TIERS[stopNeed(item)]));
+        if (stopNeed(item) > tier) row.append(make('small', `toc__tier${stopNeed(item) === 2 ? ' vip' : ''}`, stopNeed(item) === 2 ? 'VIP' : 'Төлбөртэй'));
         row.addEventListener('click', () => goTo(item));
         section.append(row);
       }
@@ -1082,7 +1082,6 @@ async function goTo(stop) {
   $('r-kicker').textContent = kicker;
   $('r-title').textContent = title;
   body.append(...blocks);
-  glide.on = false;
   scroll.scrollTop = 0;
   scroll.classList.remove('swap');
   followed = null;
@@ -1108,7 +1107,12 @@ function followReading() {
   const path = seats && seats.length > 1 ? (seats.length === 3 && seats.every((s) => TAIL_SEATS.includes(s)) ? ['bottom.inner', 'bottom'] : seats.slice(0, 2)) : null;
   matrix.setBeam(seats ? path : current.beam ?? (current.seats.length === 2 ? current.seats : null));
 }
-$('r-scroll').addEventListener('scroll', followReading, { passive: true });
+let followQueued = false;
+$('r-scroll').addEventListener('scroll', () => {
+  if (followQueued) return;
+  followQueued = true;
+  requestAnimationFrame(() => { followQueued = false; followReading(); });
+}, { passive: true });
 const travel = (step) => goTo(route()[(route().indexOf(current) + step + route().length) % route().length]);
 // the stop that reads one seat: its own stop, or in a couple matrix the zone that reads that place alone
 const placeStop = (key) => route().find((stop) => (stop.kind === 'place' && stop.id === key)
@@ -1338,25 +1342,6 @@ $('amin-figure-more').addEventListener('click', () => {
   const story = $('amin-figure-story');
   amin.scrollTo({ top: open ? Math.max(0, story.offsetTop - 70) : 0, behavior: 'smooth' });
 });
-// The wheel moves the reading's text in steps; here each step only sets where the text
-// should come to rest, and the text glides there, so a turn of the wheel reads as one
-// smooth movement. A finger on a phone, the scroll bar and the keys scroll as they do.
-const glide = { el: $('r-scroll'), at: 0, goal: 0, on: false };
-glide.el.addEventListener('wheel', (e) => {
-  if (e.ctrlKey) return;   // pinch to zoom
-  e.preventDefault();
-  const unit = e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? glide.el.clientHeight * 0.9 : 1;
-  if (!glide.on) { glide.at = glide.el.scrollTop; glide.goal = glide.at; }
-  glide.goal = Math.min(Math.max(glide.goal + e.deltaY * unit, 0), glide.el.scrollHeight - glide.el.clientHeight);
-  glide.on = true;
-}, { passive: false });
-for (const type of ['pointerdown', 'keydown', 'touchstart']) glide.el.addEventListener(type, () => { glide.on = false; }, { passive: true });
-function glideStep(dt) {
-  if (!glide.on) return;
-  glide.at += (glide.goal - glide.at) * (1 - Math.exp(-dt * 10));
-  if (Math.abs(glide.goal - glide.at) < 0.4) { glide.at = glide.goal; glide.on = false; }
-  glide.el.scrollTop = glide.at;
-}
 let last = performance.now();
 // ?rec: the show stands still between frames and is moved only by matrixSite.tick,
 // so a recording made slower than real time still comes out smooth
@@ -1393,7 +1378,6 @@ function frame(now) {
   const dt = (now - last) / 1000;
   advance(recording ? 0 : Math.min(0.05, dt));
   last = now;
-  glideStep(Math.min(0.05, dt));
   watchSpeed(dt);
   // nothing of the scene shows while the film covers it
   if (!covered()) draw();
