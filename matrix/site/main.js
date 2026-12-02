@@ -907,16 +907,14 @@ function lockBlock(titles, level) {
     pack.append(make('h3', '', TIERS[lvl]));
     pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
     pack.append(topicList(items, lvl === 2 && tier < 1));
-    // the paid reading has its price; VIP is arranged in person for now, so its button
-    // leads to the booking of a day and time, not to a payment
+    // the paid reading has its price; VIP is arranged in person, so it has none
     if (PRICE[lvl]) pack.append(make('b', 'pack__price', PRICE[lvl]));
     const button = make('button', 'cta cta--small', lvl === 2 ? 'Цаг авах' : 'Төлбөр төлөх');
     button.type = 'button';
-    button.addEventListener('click', () => {
-      if (lvl !== 2) { pay(lvl); return; }
-      closeOffer();
-      goTo(ROUTE.find((stop) => stop.kind === 'booking'));
-    });
+    // FOR NOW (owner, 2026-12-03, while the texts are being checked): «Цаг авах» opens
+    // the VIP reading at once. It is to lead to the booking instead:
+    //   closeOffer(); goTo(ROUTE.find((stop) => stop.kind === 'booking'));
+    button.addEventListener('click', () => pay(lvl));
     pack.append(button);
     // the full list of what the package opens, stop by stop, folded under the subjects
     const list = make('details', 'pack__list', '');
