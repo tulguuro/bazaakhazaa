@@ -706,20 +706,26 @@ function mdBlock(title, lead, md, seats = null) {
 const rwText = (texts, id, n) => texts.rw?.[id]?.texts?.[n];
 const nameOf = (c, texts) => texts?.rw?.[c.id]?.name || c.name;
 // a titled block that holds a list
-// famous people: those with a free picture as round portraits, the rest as a plain list
+// famous people: a round portrait where a free picture exists, then the name and the story
 function peopleBlock(title, people, texts) {
   const section = block(title, '', []);
   const photo = (p) => texts.photos?.[p.name];
-  const faces = make('div', 'faces', '');
-  for (const p of people.filter(photo)) {
-    const face = make('figure', 'face', '');
-    const img = new Image();
-    img.src = asset(`famous/${photo(p)}.webp`); img.alt = p.name; img.loading = 'lazy'; img.decoding = 'async';
-    face.append(img, make('b', '', p.name), make('small', '', p.who));
-    faces.append(face);
+  const told = people.some((p) => p.story);
+  const list = make('div', told ? 'lives' : 'faces', '');
+  // with stories everyone is a row of the same column; without, portraits first and names after
+  for (const p of told ? people : people.filter(photo)) {
+    const face = make('figure', told ? 'life' : 'face', '');
+    if (photo(p)) {
+      const img = new Image();
+      img.src = asset(`famous/${photo(p)}.webp`); img.alt = p.name; img.loading = 'lazy'; img.decoding = 'async';
+      face.append(img);
+    }
+    face.append(make('b', '', p.name), make('small', '', told ? `${p.who} · ${p.born.split('-').reverse().join('.')}` : p.who));
+    if (p.story) face.append(make('p', '', p.story));
+    list.append(face);
   }
-  if (faces.children.length) section.append(faces);
-  const rest = people.filter((p) => !photo(p));
+  if (list.children.length) section.append(list);
+  const rest = told ? [] : people.filter((p) => !photo(p));
   if (rest.length) {
     const ul = make('ul', 'famous', '');
     for (const p of rest) {
@@ -814,7 +820,7 @@ function lockBlock(titles, level) {
       if (item.group !== group) { group = item.group; pack.append(make('h4', '', group)); }
       const [name, numbers] = gateTexts ? stopLabel(item, gateTexts) : [item.id, ''];
       const row = make('div', `pack__row${item === current ? ' here' : ''}`, '');
-      row.append(figureArt(numbers, 3), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
+      row.append(stopArt(item, numbers, gateTexts, 3), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
       pack.append(row);
     }
     packs.append(pack);
@@ -917,6 +923,20 @@ function figureArt(numbers, most) {
   return art;
 }
 
+// the art of a stop: the famous people who share the reader's karmic tail where free
+// pictures of them exist, otherwise the figures of the stop's numbers
+function stopArt(stop, numbers, texts, most) {
+  const known = stop.kind === 'tail' ? (texts?.tailFamous ?? []).filter((p) => texts.photos?.[p.name]).slice(0, most) : [];
+  if (!known.length) return figureArt(numbers, most);
+  const art = make('div', `art art--${known.length} art--people`, '');
+  for (const p of known) {
+    const img = new Image();
+    img.src = asset(`famous/${texts.photos[p.name]}.webp`); img.alt = p.name; img.title = p.name; img.loading = 'lazy'; img.decoding = 'async';
+    art.append(img);
+  }
+  art.names = known.map((p) => p.name);
+  return art;
+}
 // what one stop says: [kicker, title, blocks]
 function stopContent(stop, texts) {
   const m = subject();
@@ -930,15 +950,9 @@ function stopContent(stop, texts) {
         const need = stopNeed(item);
         const card = make('button', `card${need > tier ? ' locked' : ''}`, '');
         card.type = 'button';
-        card.append(figureArt(numbers, 3));
+        card.append(stopArt(item, numbers, texts, 3));
         if (numbers) card.append(make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
         card.append(make('span', 'card__name', name));
-        const known = item.kind === 'tail' ? (texts.tailFamous ?? []).filter((p) => texts.photos?.[p.name]).slice(0, 4) : [];
-        if (known.length) {
-          const row = make('span', 'card__faces', '');
-          for (const p of known) { const img = new Image(); img.src = asset(`famous/${texts.photos[p.name]}.webp`); img.alt = p.name; img.title = p.name; img.loading = 'lazy'; row.append(img); }
-          card.append(row);
-        }
         if (need > tier) card.append(make('small', `toc__tier${need === 2 ? ' vip' : ''}`, need === 2 ? 'VIP' : 'Төлбөртэй'));
         card.addEventListener('click', () => goTo(item));
         grid.append(card);
@@ -1159,8 +1173,9 @@ async function goTo(stop) {
   if (stop !== CONTENTS && mode !== 'couple') {
     const numbers = stopLabel(stop, texts)[1];
     if (numbers) {
-      hero.append(figureArt(numbers, 3), make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
-      const names = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].slice(0, 3).map((n) => FIGURES[n]?.name).filter(Boolean);
+      const art = stopArt(stop, numbers, texts, 3);
+      hero.append(art, make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
+      const names = art.names ?? [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].slice(0, 3).map((n) => FIGURES[n]?.name).filter(Boolean);
       hero.append(make('small', 'hero__names', names.join(' · ')));
     }
   }

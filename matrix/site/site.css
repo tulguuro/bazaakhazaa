@@ -303,9 +303,15 @@ html, body {
 .face img { display: block; width: 92px; height: 92px; margin: 0 auto 10px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(232, 199, 140, 0.6); outline: 1px dashed rgba(232, 199, 140, 0.28); outline-offset: 6px; filter: saturate(0.82); }
 .face b { display: block; font: 600 17px/1.2 var(--serif); }
 .face small { display: block; margin-top: 3px; font: 400 12px/1.4 var(--sans); color: var(--dim); }
+.lives { margin: 18px 0 6px; }
+.life { margin: 0 0 34px; text-align: center; }
+.life + .life::before { content: '✦'; display: block; margin-bottom: 26px; font-size: 10px; color: rgba(232, 199, 140, 0.55); }
+.life img { display: block; width: 104px; height: 104px; margin: 0 auto 14px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(232, 199, 140, 0.6); outline: 1px dashed rgba(232, 199, 140, 0.28); outline-offset: 6px; filter: saturate(0.82); }
+.life b { display: block; font: 600 22px/1.2 var(--serif); }
+.life small { display: block; margin-top: 5px; font: 500 11px/1.5 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.life p { margin: 12px 0 0; text-align: left; font: 400 16px/1.75 var(--sans); color: rgba(244, 236, 220, 0.88); }
 .faces + .famous { text-align: center; margin-top: 22px; }
-.card__faces { display: flex; justify-content: center; margin-top: 8px; }
-.card__faces img { width: 26px; height: 26px; margin: 0 -3px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(232, 199, 140, 0.7); filter: saturate(0.82); }
+.art--people img { filter: saturate(0.82); background: #05060c; }
 .card__name { margin-top: 6px; font: 500 11px/1.5 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: rgba(244, 236, 220, 0.86); }
 .card.locked .art img { opacity: 0.55; }
 /* a closed row: a small lock and the package it belongs to, in plain words */
