@@ -858,6 +858,7 @@ function moreBlock(titles, level) {
 // The way into the paid parts (owner, 2026-12-02): one lock per stop, and it shows the
 // whole of what each package opens for this reader, stop by stop with their own numbers
 // and figures, so nothing about the package is left to guess.
+const PRICE = { 1: '49 999₮' };
 let gateTexts = null;
 // what a stop is about, in the reader's words: a package is first shown as a handful of
 // such subjects with how many chapters each has, and only then as the full list
@@ -906,9 +907,16 @@ function lockBlock(titles, level) {
     pack.append(make('h3', '', TIERS[lvl]));
     pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
     pack.append(topicList(items, lvl === 2 && tier < 1));
-    const button = make('button', 'cta cta--small', 'Төлбөр төлөх');
+    // the paid reading has its price; VIP is arranged in person for now, so its button
+    // leads to the booking of a day and time, not to a payment
+    if (PRICE[lvl]) pack.append(make('b', 'pack__price', PRICE[lvl]));
+    const button = make('button', 'cta cta--small', lvl === 2 ? 'Цаг авах' : 'Төлбөр төлөх');
     button.type = 'button';
-    button.addEventListener('click', () => pay(lvl));
+    button.addEventListener('click', () => {
+      if (lvl !== 2) { pay(lvl); return; }
+      closeOffer();
+      goTo(ROUTE.find((stop) => stop.kind === 'booking'));
+    });
     pack.append(button);
     // the full list of what the package opens, stop by stop, folded under the subjects
     const list = make('details', 'pack__list', '');
@@ -1238,8 +1246,9 @@ let current = null; // the stop being read
 async function goTo(stop) {
   if (stop && mode !== 'couple' && !person) return; // pressed before the matrix is worked out
   // a stop wholly above the reader's package is not opened: the window of packages comes
-  // up over the page they are on (places and the age chapter close chapter by chapter)
-  if (stop && stop !== CONTENTS && mode !== 'couple' && !['place', 'age'].includes(stop.kind) && stopNeed(stop) > tier) { offer(stopNeed(stop), stop); return; }
+  // up over the page they are on (places and the age chapter close chapter by chapter;
+  // the booking of a meeting is how VIP is bought, so it is always open)
+  if (stop && stop !== CONTENTS && mode !== 'couple' && !['place', 'age', 'booking'].includes(stop.kind) && stopNeed(stop) > tier) { offer(stopNeed(stop), stop); return; }
   closeOffer();
   current = stop;
   matrix.focus = stop && stop.kind !== 'portrait' ? stop.seats : null;
