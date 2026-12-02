@@ -419,6 +419,26 @@ html, body {
 .chapter.md p b { font-weight: 600; color: var(--gold); }
 /* the way into the paid parts: the whole journey as dots, then each package with
    everything it opens */
+.offer {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px 14px;
+  background: rgba(3, 5, 11, 0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity 0.35s ease;
+}
+.offer.on { opacity: 1; }
+.offer__box {
+  position: relative; width: min(900px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 34px 26px 10px; background: #05060c; border: 1px solid rgba(232, 199, 140, 0.55);
+  outline: 1px solid rgba(232, 199, 140, 0.22); outline-offset: 5px;
+  transform: translateY(14px) scale(0.985); transition: transform 0.45s cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+.offer.on .offer__box { transform: none; }
+.offer__close { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; background: none; border: 0; color: var(--dim); font-size: 16px; cursor: pointer; }
+.offer__close:hover { color: var(--gold); }
+.offer .gate { margin-bottom: 14px; }
+/* closed chapters of a partly open stop: their names and one way on */
+.more { margin: 34px 0 26px; text-align: center; }
+.more::before { content: '✦'; display: block; margin-bottom: 14px; font-size: 10px; color: rgba(232, 199, 140, 0.55); }
+.more p { margin: 0 auto 14px; max-width: 46ch; font: 500 11px/1.7 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--dim); }
 .gate { margin: 4px 0 30px; }
 .gate__lead { margin: 0 0 14px; font: italic 500 21px/1.4 var(--serif); text-align: center; }
 .gate__map { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 440px; margin: 0 auto 26px; }
@@ -431,6 +451,10 @@ html, body {
 .pack h3 { font-size: 21px; margin-bottom: 0; }
 .pack__sub { margin: 0 auto 16px; max-width: 34ch; font: 400 13px/1.55 var(--sans); color: var(--dim); }
 .pack h4 { margin: 20px 0 4px; font: 500 10px/1 var(--sans); letter-spacing: 0.26em; text-transform: uppercase; color: var(--dim); text-align: left; }
+.pack__list summary { margin-top: 14px; font: 500 10px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); cursor: pointer; list-style: none; }
+.pack__list summary::-webkit-details-marker { display: none; }
+.pack__list summary::after { content: ' ▾'; }
+.pack__list[open] summary::after { content: ' ▴'; }
 .pack__row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(244, 236, 220, 0.07); font: 400 14px/1.35 var(--sans); text-align: left; }
 .pack__row:last-child { border-bottom: 0; }
 .pack__row span { min-width: 0; }
@@ -459,4 +483,8 @@ html, body {
   .pack { padding: 0 14px 12px; }
   .pack h3 { font-size: 14px; letter-spacing: 0.1em; }
   .chapter.md h4 { font-size: 14px; letter-spacing: 0.14em; gap: 10px; }
+}
+@media (max-width: 860px) {
+  .offer { padding: 12px 8px; }
+  .offer__box { max-height: calc(100dvh - 24px); padding: 34px 12px 8px; }
 }

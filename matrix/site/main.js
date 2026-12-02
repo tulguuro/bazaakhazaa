@@ -407,7 +407,7 @@ let time = 0; let stateStart = 0;
 let gender = '';
 let person = null; // { matrix, name, who, entry }
 const view = { bottom: 0, wantBottom: 0, side: 0, wantSide: 0, pos: V(0, 0, 13), look: V(0, 0, 0), figure: 0, wantFigure: 0, wantDim: 1, hasFigure: false, morph: 1,
-  mid: { pos: V(0, 0, 13), look: V(0, 0, 0), side: 0, bottom: 0 } };
+  mid: { pos: V(0, 0, 13), look: V(0, 0, 0), side: 0, bottom: 0 }, mid2: { pos: V(0, 0, 13), look: V(0, 0, 0), side: 0, bottom: 0 } };
 // seconds after the amin too opens: the figure has formed by 2.8, stays, then winds
 // into one star and opens as the number
 const FIGURE_HOLD = { from: 5.6, to: 10.0 };
@@ -474,8 +474,7 @@ function endIntro() {
 let handedOver = null;   // when the film handed over to the scene
 // the view's halfway point stands where the view is, so the next move sets off from rest
 function settleView() {
-  view.mid.pos.copy(view.pos); view.mid.look.copy(view.look);
-  view.mid.side = view.side; view.mid.bottom = view.bottom;
+  for (const m of [view.mid, view.mid2]) { m.pos.copy(view.pos); m.look.copy(view.look); m.side = view.side; m.bottom = view.bottom; }
 }
 
 const sentences = (text, n) => text.split(/(?<=[.!?])\s+/).slice(0, n).join(' ');
@@ -795,7 +794,42 @@ const stopNeed = (stop) => {
 };
 function pay(level) {
   tier = Math.max(tier, level);
-  if (current) goTo(current);
+  const next = wanted ?? current;
+  closeOffer();
+  if (next) goTo(next);
+}
+// The way into the paid parts is a window that comes up when the reader goes on to
+// something closed: the two packages side by side, each with all it opens. The page
+// behind stays as it was, so closing the window loses nothing.
+let wanted = null;   // the stop the reader was going to when the window came up
+async function offer(level, stop = null) {
+  wanted = stop;
+  gateTexts ??= await (mode === 'couple' ? couple.texts : personTexts());
+  $('offer-body').replaceChildren(lockBlock(null, level));
+  const el = $('offer');
+  el.hidden = false;
+  el.scrollTop = 0; $('offer-box').scrollTop = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+}
+function closeOffer() {
+  const el = $('offer');
+  if (el.hidden) return;
+  wanted = null;
+  el.classList.remove('on');
+  setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 350);
+}
+$('offer-close').addEventListener('click', closeOffer);
+$('offer').addEventListener('click', (e) => { if (e.target === $('offer')) closeOffer(); });
+// closed chapters of a stop that is partly open: their names in one quiet line, and one
+// way on (not a whole price list under every text)
+function moreBlock(titles, level) {
+  const more = make('div', 'more', '');
+  more.append(make('p', '', titles.join(' · ')));
+  const button = make('button', 'cta cta--small', 'Цааш унших');
+  button.type = 'button';
+  button.addEventListener('click', () => offer(level, current));
+  more.append(button);
+  return more;
 }
 // The way into the paid parts (owner, 2026-12-02): one lock per stop, and it shows the
 // whole of what each package opens for this reader, stop by stop with their own numbers
@@ -820,13 +854,19 @@ function lockBlock(titles, level) {
     button.type = 'button';
     button.addEventListener('click', () => pay(lvl));
     pack.append(button);
+    // the list of what the package opens: open on a wide screen; folded on a phone, so
+    // both packages are seen at once without scrolling past the first one's list
+    const list = make('details', 'pack__list', '');
+    list.open = window.innerWidth > 860;
+    list.append(make('summary', '', `Юу нээгдэх вэ · ${items.length} бүлэг`));
+    pack.append(list);
     let group = '';
     for (const item of items) {
-      if (item.group !== group) { group = item.group; pack.append(make('h4', '', group)); }
+      if (item.group !== group) { group = item.group; list.append(make('h4', '', group)); }
       const [name, numbers] = gateTexts ? stopLabel(item, gateTexts) : [item.id, ''];
-      const row = make('div', `pack__row${item === current ? ' here' : ''}`, '');
+      const row = make('div', `pack__row${item === (wanted ?? current) ? ' here' : ''}`, '');
       row.append(stopArt(item, numbers, gateTexts, 3), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
-      pack.append(row);
+      list.append(row);
     }
     packs.append(pack);
   }
@@ -1061,7 +1101,7 @@ function stopContent(stop, texts) {
       if (tier < 2) locked.push([texts.rw['age-next'].name, 2]);
       else out.push(mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
     }
-    if (locked.length) out.push(lockBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
+    if (locked.length) out.push(moreBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
     return [now ? `Одоо · ${now.years} нас` : partOf(c.id), nameOf(c, texts), out];
   }
   if (stop.kind === 'one') {
@@ -1118,7 +1158,7 @@ function stopContent(stop, texts) {
       if (needOf('decades') > tier) locked.push([decadeTitle, needOf('decades')]);
       else blocks.push(block(decadeTitle, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
     }
-    if (locked.length) blocks.push(lockBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
+    if (locked.length) blocks.push(moreBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
     return [PLACE[key] ?? `${age} нас · ${POINT_MEANINGS[key].word}`, numberName(n), blocks];
   }
   if (stop.kind === 'link') {
@@ -1142,6 +1182,10 @@ function stopContent(stop, texts) {
 let current = null; // the stop being read
 async function goTo(stop) {
   if (stop && mode !== 'couple' && !person) return; // pressed before the matrix is worked out
+  // a stop wholly above the reader's package is not opened: the window of packages comes
+  // up over the page they are on (places and the age chapter close chapter by chapter)
+  if (stop && stop !== CONTENTS && mode !== 'couple' && !['place', 'age'].includes(stop.kind) && stopNeed(stop) > tier) { offer(stopNeed(stop), stop); return; }
+  closeOffer();
   current = stop;
   matrix.focus = stop && stop.kind !== 'portrait' ? stop.seats : null;
   matrix.setBeam(stop ? stop.beam ?? (stop.seats.length === 2 ? stop.seats : null) : null);
@@ -1167,13 +1211,12 @@ async function goTo(stop) {
   const texts = await (mode === 'couple' ? couple.texts : personTexts());
   if (current !== stop) return;
   gateTexts = texts;
-  let [kicker, title, blocks] = stopContent(stop, texts);
+  const [kicker, title, blocks] = stopContent(stop, texts);
   // a stop wholly above the person's tier shows only its lock (places and the age
   // chapter lock chapter by chapter inside stopContent)
-  if (mode !== 'couple' && !['place', 'age'].includes(stop.kind) && stopNeed(stop) > tier) blocks = [lockBlock(title, stopNeed(stop))];
   $('r-kicker').textContent = kicker;
   $('r-title').textContent = title;
-  reading.classList.toggle('reading--toc', stop === CONTENTS || (blocks.length === 1 && blocks[0].classList?.contains('gate')));
+  reading.classList.toggle('reading--toc', stop === CONTENTS);
   const hero = $('r-hero');
   hero.replaceChildren();
   if (stop !== CONTENTS && mode !== 'couple') {
@@ -1232,6 +1275,7 @@ window.addEventListener('keydown', (e) => {
   if (state !== 'journey' || !current) return;
   if (e.key === 'ArrowRight') travel(1);
   if (e.key === 'ArrowLeft') travel(-1);
+  if (e.key === 'Escape' && !$('offer').hidden) { closeOffer(); return; }
   if (e.key === 'Escape') goTo(null);
 });
 $('scene').addEventListener('click', (e) => {
@@ -1345,6 +1389,8 @@ $('back').addEventListener('click', () => enter('journey'));
 $('own').addEventListener('click', backToPerson);
 
 const bottomOf = { form, amin, journey, partner: form2 };
+// how fast the view follows: a move is nine tenths done after about 1.3 seconds
+const MOVE_RATE = 4.2;
 function interactive(dt) {
   const el = bottomOf[state];
   // the chapters of a stop take the right side of a wide screen, the lower part of a narrow one
@@ -1352,16 +1398,17 @@ function interactive(dt) {
   const reads = current && !reading.hidden;
   view.wantBottom = reads ? (wide ? 0 : reading.offsetHeight * 0.9) : el && !el.hidden ? el.offsetHeight + 8 : 0;
   view.wantSide = 0; // the text is read in the middle of the screen, the matrix behind it
-  // The view follows its goal through a halfway point that follows the goal in the
-  // same way: each move sets off from rest and comes to rest, without the jolt of a
-  // move that starts at full speed (after the film, and from one stop to the next).
+  // The view follows its goal through two points that each follow the one before in the
+  // same way: a move then gathers speed gently, not only sets off from rest, and comes
+  // to rest as gently. (With one such point a move of half the screen from stop to stop
+  // took three quarters of a second and pulled hardest in its very first frame.)
   // Right after the film the view eases out of the clip's framing more slowly, so the
   // matrix settles into place in one long, calm move as the form comes up.
   const calm = handedOver === null ? 1 : smooth(seg(time - handedOver, 1.2, 3.2));
-  const a = 1 - Math.exp(-dt * lerp(2.0, 5.5, calm));
-  const mid = view.mid;
-  mid.bottom = lerp(mid.bottom, view.wantBottom, a); view.bottom = lerp(view.bottom, mid.bottom, a);
-  mid.side = lerp(mid.side, view.wantSide, a); view.side = lerp(view.side, mid.side, a);
+  const a = 1 - Math.exp(-dt * lerp(2.4, MOVE_RATE, calm));
+  const mid = view.mid; const mid2 = view.mid2;
+  mid.bottom = lerp(mid.bottom, view.wantBottom, a); mid2.bottom = lerp(mid2.bottom, mid.bottom, a); view.bottom = lerp(view.bottom, mid2.bottom, a);
+  mid.side = lerp(mid.side, view.wantSide, a); mid2.side = lerp(mid2.side, mid.side, a); view.side = lerp(view.side, mid2.side, a);
   // a chosen stop is brought close: one place, or two places and the line between them.
   // The portrait keeps the whole matrix, with the amin too in stars over it.
   const portrait = current?.kind === 'portrait';
@@ -1374,8 +1421,8 @@ function interactive(dt) {
     // (the distance is set from where the panel will be, not where it is on the way: the
     // matrix then shrinks or grows in one go, in step with its move up or down)
     : V(-pointer.x * 0.45, pointer.y * 0.3, fitDistance(view.wantBottom));
-  mid.pos.lerp(goal, a); view.pos.lerp(mid.pos, a);
-  mid.look.lerp(focus ? V(focus.x, focus.y, 0) : V(0, 0, 0), a); view.look.lerp(mid.look, a);
+  mid.pos.lerp(goal, a); mid2.pos.lerp(mid.pos, a); view.pos.lerp(mid2.pos, a);
+  mid.look.lerp(focus ? V(focus.x, focus.y, 0) : V(0, 0, 0), a); mid2.look.lerp(mid.look, a); view.look.lerp(mid2.look, a);
   camera.position.copy(view.pos);
   camera.lookAt(view.look);
   camera.setViewOffset(W, H, view.side, view.bottom / 2, W, H);
