@@ -924,10 +924,11 @@ function figureArt(numbers, most) {
 }
 
 // the art of a stop: the famous people who share the reader's karmic tail where free
-// pictures of them exist, otherwise the figures of the stop's numbers
+// pictures of them exist, otherwise the figure of the stop's one number
 function stopArt(stop, numbers, texts, most) {
   const known = stop.kind === 'tail' ? (texts?.tailFamous ?? []).filter((p) => texts.photos?.[p.name]).slice(0, most) : [];
-  if (!known.length) return figureArt(numbers, most);
+  // a figure belongs to one number: a stop of several numbers shows none
+  if (!known.length) return figureArt(new Set(numbers.match(/\d+/g) ?? []).size > 1 ? '' : numbers, most);
   const art = make('div', `art art--${known.length} art--people`, '');
   for (const p of known) {
     const img = new Image();
@@ -1175,7 +1176,8 @@ async function goTo(stop) {
     if (numbers) {
       const art = stopArt(stop, numbers, texts, 3);
       hero.append(art, make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
-      const names = art.names ?? [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].slice(0, 3).map((n) => FIGURES[n]?.name).filter(Boolean);
+      const own = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))];
+      const names = art.names ?? (own.length === 1 && FIGURES[own[0]] ? [FIGURES[own[0]].name] : []);
       hero.append(make('small', 'hero__names', names.join(' · ')));
     }
   }
