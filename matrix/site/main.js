@@ -823,13 +823,16 @@ const stopNeed = (stop) => {
 function pay(level) {
   tier = Math.max(tier, level);
   const next = wanted ?? current;
+  const then = afterPay;
   closeOffer();
+  if (then) { then(); return; }
   if (next) goTo(next);
 }
 // The way into the paid parts is a window that comes up when the reader goes on to
 // something closed: the two packages side by side, each with all it opens. The page
 // behind stays as it was, so closing the window loses nothing.
 let wanted = null;   // the stop the reader was going to when the window came up
+let afterPay = null; // or what the reader was about to do (the couple's reading)
 async function offer(level, stop = null) {
   wanted = stop;
   gateTexts ??= await (mode === 'couple' ? couple.texts : personTexts());
@@ -842,7 +845,7 @@ async function offer(level, stop = null) {
 function closeOffer() {
   const el = $('offer');
   if (el.hidden) return;
-  wanted = null;
+  wanted = null; afterPay = null;
   el.classList.remove('on');
   setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 350);
 }
@@ -910,7 +913,14 @@ function lockBlock(titles, level) {
     const pack = make('div', `pack${lvl === level ? ' pack--here' : ''}`, '');
     pack.append(make('h3', '', TIERS[lvl]));
     pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
-    pack.append(topicList(items, lvl === 2 && tier < 1));
+    const topics = topicList(items, lvl === 2 && tier < 1);
+    // the couple's reading belongs to the paid reading (owner, 2026-12-03)
+    if (lvl === 1 && mode !== 'couple') {
+      const li = make('li', '', 'Хосын зурхай');
+      li.append(make('small', '', 'хосын матриц, тохирол'));
+      topics.append(li);
+    }
+    pack.append(topics);
     // the paid reading has its price; VIP is arranged in person, so it has none
     if (PRICE[lvl]) pack.append(make('b', 'pack__price', PRICE[lvl]));
     const button = make('button', 'cta cta--small', lvl === 2 ? 'Цаг авах' : 'Төлбөр төлөх');
@@ -1454,7 +1464,13 @@ function backToPerson() {
   enter('journey');
 }
 form2.addEventListener('submit', (e) => { e.preventDefault(); submitPartner(); });
-for (const id of ['pair', 'pair0']) $(id).addEventListener('click', () => enter('partner'));
+// the couple's reading is part of the paid reading: without it the packages come up first
+for (const id of ['pair', 'pair0']) {
+  $(id).addEventListener('click', () => {
+    if (tier >= 1) { enter('partner'); return; }
+    offer(1).then(() => { afterPay = () => enter('partner'); });
+  });
+}
 $('back').addEventListener('click', () => enter('journey'));
 $('own').addEventListener('click', backToPerson);
 
