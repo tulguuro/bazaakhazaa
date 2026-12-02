@@ -555,7 +555,6 @@ const ROUTE = [
   { kind: 'many', id: 'parents', seats: ['left', 'left.mid', 'left.inner'], beam: ['left', 'left.inner'] },
   { kind: 'many', id: 'children', seats: ['left', 'left.mid', 'left.inner'], beam: ['left', 'left.inner'] },
   { kind: 'age', id: 'age-now', seats: [] },
-  { kind: 'age', id: 'age-next', seats: [] },
   { kind: 'one', id: 'family-comfort', key: 'familyCentre', seats: CORNERS, beam: SQUARE },
   { kind: 'many', id: 'family-programmes', seats: CORNERS, beam: SQUARE },
   { kind: 'one', id: 'destiny-personal', key: 'purposes.personal', seats: ['left', 'top', 'right', 'bottom'], beam: ['left', 'top', 'right', 'bottom', 'left'] },
@@ -613,14 +612,16 @@ function loadTexts(g) {
     const ids = [...new Set([...PLACES.flatMap(chaptersAt).map((c) => c.id), 'decades-age',
       ...ROUTE.filter((stop) => ['many', 'age', 'one'].includes(stop.kind)).map((stop) => stop.id)])];
     const contexts = [...POINT_PAIRS.map(([p, q]) => `${p}+${q}`), ...MANY];
-    const [chapters, links, own, generic, tails, tailsDeep, career, famous] = await Promise.all([
+    const rwIds = [...ids.filter((id) => id !== 'decades-age'), 'age-next', 'karmic-tails', 'career', 'amin'];
+    const [rw, chapters, links, own, generic, tails, tailsDeep, career, famous] = await Promise.all([
+      table(rwIds.map((id) => get(`rw/${g}/${id}`).then((d) => [id, d]))),
       table(ids.map((id) => get(`by-gender/${g}/${id}`).then((d) => [id, d?.texts ?? {}]))),
       table(LINKS.map(([id]) => get(`links/${id}`).then((d) => [id, d]))),
       table(contexts.map((context) => get(`pairs-ctx/${pairContextFile(context)}`).then((d) => [context, d?.pairs ?? {}]))),
       table(Array.from({ length: 22 }, (_, k) => get(`pairs/${k + 1}`).then((d) => [k + 1, d?.pairs ?? {}]))),
       get('karmic-tails'), get('karmic-tails-deep'), get('career'), get('famous-by-amin'),
     ]);
-    return { chapters, links, own, generic, tails, tailsDeep, career, famous };
+    return { rw, chapters, links, own, generic, tails, tailsDeep, career, famous };
   })();
   return textCache[g];
 }
@@ -647,6 +648,28 @@ function block(title, lead, rows, seats = null) {
 }
 const para = (text, cls = 'reading__p') => make('p', cls, text);
 const paragraphs = (text) => String(text ?? '').split(/\n\n+/).filter(Boolean).map((line) => ['', line]);
+// A rewritten text (texts/rw/<gender>/, from the reviewed rewrite): short
+// paragraphs, «*Товчхондоо:* …», bold subheadings and «**Асуудал:** …» lines.
+function mdBlock(title, lead, md, seats = null) {
+  const section = block(title, lead, [], seats);
+  section.classList.add('md');
+  for (const line of String(md ?? '').split('\n')) {
+    const text = line.trim();
+    if (!text) continue;
+    const sum = text.match(/^\*([^*]+):\* (.+)$/);
+    const head = text.match(/^\*\*([^*]+)\*\*$/);
+    const label = text.match(/^\*\*([^*]+:)\*\* (.+)$/);
+    if (head) { section.append(make('h4', '', head[1])); continue; }
+    const p = make('p', sum ? 'md__sum' : '', '');
+    if (sum || label) p.append(make('b', '', `${(sum ?? label)[1]}${sum ? ':' : ''} `), (sum ?? label)[2]);
+    else p.textContent = text;
+    section.append(p);
+  }
+  return section;
+}
+// the rewritten text of a chapter for number n, and the chapter's new name
+const rwText = (texts, id, n) => texts.rw?.[id]?.texts?.[n];
+const nameOf = (c, texts) => texts?.rw?.[c.id]?.name || c.name;
 // a titled block that holds a list
 function listBlock(title, items, cls = 'reading__list') {
   const section = block(title, '', []);
@@ -669,8 +692,12 @@ function tailBlock(m, texts) {
   const code = tailCode(m);
   const tail = texts.tails?.tails?.[code];
   if (!tail) return null;
-  const section = block(`Үйлийн үрийн гурван тоо ${code} · ${tail.name}`, 'Доод шугамын гурван тоо хамтдаа: 60 нас, доод дунд тоо, доод дотор тоо',
-    [['', tail.present], ['Зөвлөгөө', tail.step]], TAIL_SEATS);
+  // the rewritten tail gives its short summary here; the full text is in its own stop
+  const shown = code.split('-').reverse().join('-');
+  const name = texts.rw?.['karmic-tails']?.names?.[code] ?? tail.name;
+  const summary = rwText(texts, 'karmic-tails', code)?.match(/^\*Товчхондоо:\* (.+)$/m)?.[1];
+  const section = block(`Үйлийн үрийн гурван тоо ${shown} · ${name}`, 'Доод шугамын гурван тоо хамтдаа: 60 нас, доод дунд тоо, доод дотор тоо',
+    summary ? [['', summary]] : [['', tail.present], ['Зөвлөгөө', tail.step]], TAIL_SEATS);
   const open = make('button', 'chapter__open', 'Бүтнээр нь унших');
   open.type = 'button';
   open.addEventListener('click', () => goTo(ROUTE.find((stop) => stop.kind === 'tail')));
@@ -689,10 +716,11 @@ function stopLabel(stop, texts) {
   if (stop.kind === 'link') return [texts.links[stop.id]?.name ?? stop.id, String(m[stop.prop].value)];
   if (stop.kind === 'pair') return [`${POINT_NAMES[stop.seats[0]]} ба ${POINT_NAMES[stop.seats[1]].toLowerCase()}`, numbers(stop.seats).replace(' · ', ' + ')];
   if (stop.kind === 'famous') return [texts.famous?.title ?? 'Алдартнууд', ''];
-  if (stop.kind === 'one') return [chapterOf(stop.id).name, String(valueAt(m, stop.key))];
-  if (stop.kind === 'age') return [chapterOf(stop.id).name, ''];
-  if (stop.kind === 'tail') return [chapterOf(stop.id).name, tailCode(m)];
-  return [chapterOf(stop.id).name, numbers(stop.seats)];
+  const name = nameOf(chapterOf(stop.id), texts);
+  if (stop.kind === 'one') return [name, String(valueAt(m, stop.key))];
+  if (stop.kind === 'age') return [name, ''];
+  if (stop.kind === 'tail') return [name, tailCode(m).split('-').reverse().join('-')];
+  return [name, numbers(stop.seats)];
 }
 
 // what one stop says: [kicker, title, blocks]
@@ -723,6 +751,12 @@ function stopContent(stop, texts) {
     const all = texts.tailsDeep?.texts?.[code];
     const deep = all ? { ...all.neutral, ...(gender ? all[gender] : {}) } : null;
     const out = [para(c.asks, 'reading__ask')];
+    const rewritten = rwText(texts, c.id, code);
+    if (rewritten) {
+      const name = texts.rw[c.id].names?.[code] ?? tail?.name ?? c.name;
+      out.push(mdBlock(`${[...values].reverse().join(' ')} · ${name}`, '', rewritten, stop.seats));
+      return [nameOf(c, texts), `${[...values].reverse().join('-')} · ${name}`, out];
+    }
     if (deep?.headline) out.push(para(deep.headline, 'blessing'));
     if (tail) out.push(block('Товчхондоо', '', fieldRows(tail, TAIL_FIELDS)));
     if (deep) {
@@ -747,7 +781,11 @@ function stopContent(stop, texts) {
     const names = (keys) => keys.map(placeName).join(' · ');
     const written = texts.chapters[c.id] ?? {};
     const out = [para(c.asks, 'reading__ask')];
-    for (const [n, keys] of where) if (written[n]) out.push(block(numberName(n), names(keys), fieldRows(written[n]), keys));
+    for (const [n, keys] of where) {
+      const rewritten = rwText(texts, c.id, n);
+      if (rewritten) out.push(mdBlock(numberName(n), names(keys), rewritten, keys));
+      else if (written[n]) out.push(block(numberName(n), names(keys), fieldRows(written[n]), keys));
+    }
     // each pair of numbers says where both stand, and lights both places as it is read
     const distinct = [...where.keys()].sort((a, b) => a - b);
     distinct.forEach((a, i) => distinct.slice(i + 1).forEach((b) => {
@@ -759,35 +797,47 @@ function stopContent(stop, texts) {
       const tail = tailBlock(m, texts);
       if (tail) out.push(tail);
     }
-    return [partOf(c.id), c.name, out];
+    return [partOf(c.id), nameOf(c, texts), out];
   }
   if (stop.kind === 'career') {
     const [talent, money] = stop.seats.map((key) => valueAt(m, key));
-    const pair = texts.career?.pairs?.[`${talent}-${money}`];
+    const own = texts.rw?.career;
+    const pair = own?.pairs?.[`${talent}-${money}`] ?? texts.career?.pairs?.[`${talent}-${money}`];
     const out = [para(c.asks, 'reading__ask')];
     if (pair) {
       out.push(para(pair.summary), bullets('Тохирох ажил мэргэжил', pair.professions), bullets('Таны ажлын чадварууд', pair.skills));
       if (pair.environment) out.push(block('Танд тохирох ажлын орчин', '', [['', pair.environment]]));
       if (pair.avoid) out.push(block('Болгоомжлох зүйл', '', [['', pair.avoid]]));
       const strong = m.dominant?.values?.[0];
-      const accent = strong && texts.career.accents?.[strong];
+      const accent = strong && (own?.accents?.[strong] ?? texts.career?.accents?.[strong]);
       if (accent) out.push(block(`Таны хамгийн хүчтэй эрчим ${numberName(strong)} ажилд тань`, '', [['', accent]]));
     }
     return [`Авьяас ${talent} · мөнгөний цэг ${money}`, c.name, out];
   }
   if (stop.kind === 'age') {
+    // one chapter in two parts (owner, 2026-12-02): the age the person is in
+    // now, then the task the seven generations left, from the age it applies
     const now = currentAge(m);
-    const point = stop.id === 'age-now' ? now : nextAge(m);
-    const out = [para(c.asks, 'reading__ask')];
-    if (!point) return [partOf(c.id), c.name, out];
-    const entry = texts.chapters[c.id]?.[point.value];
-    out.push(block(numberName(point.value), '', entry ? fieldRows(entry) : [['', TALENTS[point.value].text]]));
-    return [stop.id === 'age-now' ? `Одоо · ${now.years} нас` : `${point.from} наснаас`, c.name, out];
+    const next = nextAge(m);
+    const out = [];
+    if (now) {
+      const rewritten = rwText(texts, 'age-now', now.value);
+      const entry = texts.chapters['age-now']?.[now.value];
+      out.push(rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
+        : block(numberName(now.value), '', entry ? fieldRows(entry) : [['', TALENTS[now.value].text]]));
+    }
+    const task = next && rwText(texts, 'age-next', next.value);
+    if (task) {
+      const from = String(next.from).replace('.', ',');
+      out.push(mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
+    }
+    return [now ? `Одоо · ${now.years} нас` : partOf(c.id), nameOf(c, texts), out];
   }
   if (stop.kind === 'one') {
     const n = valueAt(m, stop.key);
     const entry = texts.chapters[c.id]?.[n];
-    return [partOf(c.id), c.name, [para(c.asks, 'reading__ask'),
+    const rewritten = rwText(texts, c.id, n);
+    return [partOf(c.id), nameOf(c, texts), rewritten ? [mdBlock(numberName(n), '', rewritten)] : [para(c.asks, 'reading__ask'),
       block(numberName(n), '', entry ? fieldRows(entry) : [['', TALENTS[n].text]])]];
   }
   if (stop.kind === 'famous') {
@@ -809,6 +859,8 @@ function stopContent(stop, texts) {
     const entry = person.portrait;
     const n = m.points.centre;
     // what the energy means comes first, then the person's own portrait
+    const rewritten = rwText(texts, 'amin', n);
+    if (rewritten) return [`Таны амин тоо · ${numberName(n)}`, entry?.title ?? TALENTS[n].name, [mdBlock(FIGURES[n].name, person.keywords.join(' · '), rewritten, ['centre'])]];
     const meaning = block('Энэ эрчим юуг илэрхийлдэг вэ?', person.keywords.join(' · '), [['', TALENTS[n].text], ...person.character.map((text) => ['', text])]);
     if (!entry) return [`Таны амин тоо ${n}`, TALENTS[n].name, [meaning]];
     const out = [meaning, block('Таны амьдралд хэрхэн илэрдэг вэ?', '', (entry.who ?? []).map((text) => ['', text]))];
@@ -823,9 +875,15 @@ function stopContent(stop, texts) {
     const age = POINT_AGES[key];
     // the decade that begins at an outer point is read for that age where it is written
     const decade = texts.chapters['decades-age']?.[age]?.[n];
-    const blocks = chaptersAt(key).filter((ch) => texts.chapters[ch.id]?.[n] && !(decade && ch.id === 'decades')).map((ch) => block(
-      ch.id === 'decades' ? `${age} наснаас ${age + 10} нас хүртэл` : ch.name, ch.asks, fieldRows(texts.chapters[ch.id][n])));
-    if (decade) blocks.push(block(`${age} наснаас ${age + 10} нас хүртэл`, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
+    // the rewritten decade speaks of adult life, so childhood (0 and 10) keeps its own age text
+    const own = (id) => (id === 'decades' && age < 20 && decade ? null : rwText(texts, id, n));
+    const rwDecade = own('decades');
+    const blocks = chaptersAt(key).filter((ch) => own(ch.id) || (texts.chapters[ch.id]?.[n] && !(decade && ch.id === 'decades'))).map((ch) => {
+      const title = ch.id === 'decades' ? `${age} наснаас ${age + 10} нас хүртэл` : nameOf(ch, texts);
+      const rewritten = own(ch.id);
+      return rewritten ? mdBlock(title, '', rewritten) : block(title, ch.asks, fieldRows(texts.chapters[ch.id][n]));
+    });
+    if (decade && !rwDecade) blocks.push(block(`${age} наснаас ${age + 10} нас хүртэл`, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
     return [PLACE[key] ?? `${age} нас · ${POINT_MEANINGS[key].word}`, numberName(n), blocks];
   }
   if (stop.kind === 'link') {
@@ -852,7 +910,7 @@ async function goTo(stop) {
   matrix.focus = stop && stop.kind !== 'portrait' ? stop.seats : null;
   matrix.setBeam(stop ? stop.beam ?? (stop.seats.length === 2 ? stop.seats : null) : null);
   // the chapters about age mark the person's place on the age ring
-  const agePoint = stop?.kind === 'age' ? (stop.id === 'age-now' ? currentAge(person.m) : nextAge(person.m)) : null;
+  const agePoint = stop?.kind === 'age' ? currentAge(person.m) : null;
   matrix.setMarker(agePoint ? agePoint.years ?? agePoint.from : null);
   if (!stop) { $('r-scroll').classList.remove('swap'); hide(reading); if (state === 'journey') show(journey); return; }
   hide(journey);

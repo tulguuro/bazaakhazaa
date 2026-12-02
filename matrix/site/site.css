@@ -303,3 +303,8 @@ html, body {
   .reading h2 { margin-bottom: 18px; font-size: 34px; }
   .chapter h3 { font-size: 24px; }
 }
+/* rewritten chapters (texts/rw): readable subheadings, space between paragraphs */
+.chapter.md h4 { margin: 22px 0 6px; font: 500 19px/1.3 var(--serif); letter-spacing: 0; text-transform: none; color: var(--gold); }
+.chapter.md p:not(.chapter__asks) + p { margin-top: 12px; }
+.chapter.md .md__sum { margin-top: 10px; font: italic 500 18px/1.5 var(--serif); color: var(--gold); }
+.chapter.md p b { font-weight: 600; color: var(--gold); }
