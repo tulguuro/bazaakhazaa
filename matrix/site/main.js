@@ -97,13 +97,16 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.32, 0.86);
 composer.addPass(bloom);
 // the glow is soft by nature: a phone works it out at half size
-if (PHONE) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(Math.round(w / 2), Math.round(h / 2)); }
+// (and any screen that turns out slow, see lighter)
+{ const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => (bloomHalf ? full(Math.round(w / 2), Math.round(h / 2)) : full(w, h)); }
 composer.addPass(new OutputPass());
 
 let W = 1; let H = 1; let proj = 600;
 // how sharp the scene is drawn: a phone starts at 1.5 screen pixels per point, and any
 // screen that cannot keep up is lowered step by step (see watchSpeed) down to 1
 let ratioCap = PHONE ? 1.5 : 2;
+// the glow at half size, and the edge samples of the scene (see lighter)
+let bloomHalf = PHONE; let samples = PHONE ? 2 : 4;
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
   const ratio = Math.max(1, Math.min(window.devicePixelRatio, ratioCap));
@@ -606,27 +609,55 @@ const placeName = (key) => PLACE[key] ?? `${POINT_AGES[key]} нас · ${POINT_M
 
 // every text the journey shows: the chapters in the person's gender, the six
 // links, and the combinations (written for a pair of places, or the general one)
-const textCache = {};
-const personTexts = () => (person.texts ??= loadTexts(person.gender));
-function loadTexts(g) {
+const personTexts = () => (person.texts ??= loadTexts(person.gender, person.m));
+// Only the entries of this reader's own numbers are fetched, from the split files
+// (tools/split_texts.py): some 300 KB, where the whole files came to about 10 MB and
+// stalled a phone while they were read. The shape handed on is the same as before.
+function neededKeys(m) {
+  const need = new Map();
+  const add = (id, key) => { if (key == null) return; if (!need.has(id)) need.set(id, new Set()); need.get(id).add(String(key)); };
+  for (const key of PLACES) for (const c of chaptersAt(key)) add(c.id, valueAt(m, key));
+  for (const stop of ROUTE) {
+    if (stop.kind === 'many') for (const key of chapterOf(stop.id).at) add(stop.id, valueAt(m, key));
+    if (stop.kind === 'one') add(stop.id, valueAt(m, stop.key));
+  }
+  const now = currentAge(m);
+  const next = nextAge(m);
+  if (now) add('age-now', now.value);
+  if (next) add('age-next', next.value);
+  add('karmic-tails', TAIL_SEATS.map((key) => valueAt(m, key)).join('-'));
+  add('amin', m.points.centre);
+  return need;
+}
+function loadTexts(g, m) {
   const get = (path) => fetch(textUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const table = (list) => Promise.all(list).then(Object.fromEntries);
-  textCache[g] ??= (async () => {
-    const ids = [...new Set([...PLACES.flatMap(chaptersAt).map((c) => c.id), 'decades-age',
-      ...ROUTE.filter((stop) => ['many', 'age', 'one'].includes(stop.kind)).map((stop) => stop.id)])];
-    const contexts = [...POINT_PAIRS.map(([p, q]) => `${p}+${q}`), ...MANY];
-    const rwIds = [...ids.filter((id) => id !== 'decades-age'), 'age-next', 'karmic-tails', 'career', 'amin'];
-    const [rw, chapters, links, own, generic, tails, tailsDeep, career, famous] = await Promise.all([
-      table(rwIds.map((id) => get(`rw/${g}/${id}`).then((d) => [id, d]))),
-      table(ids.map((id) => get(`by-gender/${g}/${id}`).then((d) => [id, d?.texts ?? {}]))),
+  return (async () => {
+    const need = neededKeys(m);
+    const career = `${valueAt(m, 'top')}-${valueAt(m, 'loveMoney.money')}`;
+    // the combinations: per context, the file of every first number that can occur there
+    const contexts = [...POINT_PAIRS.map(([p, q]) => [`${p}+${q}`, [valueAt(m, p)]]),
+      ...MANY.map((id) => [id, [...new Set(chapterOf(id).at.map((key) => valueAt(m, key)))]])];
+    const [index, rwEntries, chapters, links, own, generic, tails, careerPair, accents, famous] = await Promise.all([
+      get('rw-split/index'),
+      Promise.all([...need].flatMap(([id, keys]) => [...keys].map((key) => get(`rw-split/${g}/${id}/${key}`).then((t) => [id, key, t])))),
+      table([['decades-age', get(`by-gender/${g}/decades-age`).then((d) => d?.texts ?? {})]].map(([id, p]) => p.then((d) => [id, d]))),
       table(LINKS.map(([id]) => get(`links/${id}`).then((d) => [id, d]))),
-      table(contexts.map((context) => get(`pairs-ctx/${pairContextFile(context)}`).then((d) => [context, d?.pairs ?? {}]))),
+      table(contexts.map(([context, firsts]) => Promise.all(firsts.map((a) => get(`pairs-ctx-split/${pairContextFile(context)}/${a}`)))
+        .then((parts) => [context, Object.assign({}, ...parts.filter(Boolean))]))),
       table(Array.from({ length: 22 }, (_, k) => get(`pairs/${k + 1}`).then((d) => [k + 1, d?.pairs ?? {}]))),
-      get('karmic-tails'), get('karmic-tails-deep'), get('career'), get('famous-by-amin'),
+      get('karmic-tails'), get(`rw-split/${g}/career/${career}`), get(`rw-split/${g}/career-accents`), get('famous-by-amin'),
     ]);
-    return { rw, chapters, links, own, generic, tails, tailsDeep, career, famous };
+    const rw = {};
+    for (const [id, key, text] of rwEntries) {
+      if (text == null) continue;
+      rw[id] ??= { name: index?.names?.[id] ?? '', texts: {}, names: id === 'karmic-tails' ? index?.tailNames ?? {} : undefined };
+      rw[id].texts[key] = text;
+    }
+    for (const id of Object.keys(index?.names ?? {})) rw[id] ??= { name: index.names[id], texts: {} };
+    rw.career = { pairs: careerPair ? { [career]: careerPair } : {}, accents: accents ?? {} };
+    return { rw, chapters, links, own, generic, tails, famous };
   })();
-  return textCache[g];
 }
 const make = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -729,15 +760,18 @@ function pay(level) {
   tier = Math.max(tier, level);
   if (current) goTo(current);
 }
-function lockBlock(title, level) {
-  const section = block(title, '', [['', level === 1
-    ? 'Энэ хэсэг төлбөртэй дэлгэрэнгүй тайлалд багтана.'
-    : 'Энэ хэсэг VIP багцад багтана. VIP багцад мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална.']]);
+// one lock per stop (owner, 2026-12-02): the closed chapters listed, one button
+function lockBlock(titles, level) {
+  const section = block(TIERS[level], '', [['', level === 1
+    ? 'Эдгээр бүлэг төлбөртэй дэлгэрэнгүй тайлалд багтана.'
+    : 'Эдгээр бүлэг VIP багцад багтана. VIP багцад мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална.']]);
   section.classList.add('locked');
-  const button = make('button', 'chapter__open', 'Төлбөр төлсөн');
+  const list = make('ul', 'reading__list', '');
+  list.append(...[].concat(titles).map((t) => make('li', '', t)));
+  const button = make('button', 'chapter__open', 'Төлбөр төлөх');
   button.type = 'button';
   button.addEventListener('click', () => pay(level));
-  section.append(make('h4', '', TIERS[level]), button);
+  section.append(list, button);
   return section;
 }
 
@@ -919,17 +953,21 @@ function stopContent(stop, texts) {
     const now = currentAge(m);
     const next = nextAge(m);
     const out = [];
+    const locked = [];
     if (now) {
       const rewritten = rwText(texts, 'age-now', now.value);
       const entry = texts.chapters['age-now']?.[now.value];
-      out.push(tier < 1 ? lockBlock(numberName(now.value), 1) : rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
+      if (tier < 1) locked.push([nameOf(c, texts), 1]);
+      else out.push(rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
         : block(numberName(now.value), '', entry ? fieldRows(entry) : [['', TALENTS[now.value].text]]));
     }
     const task = next && rwText(texts, 'age-next', next.value);
     if (task) {
       const from = String(next.from).replace('.', ',');
-      out.push(tier < 2 ? lockBlock(texts.rw['age-next'].name, 2) : mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
+      if (tier < 2) locked.push([texts.rw['age-next'].name, 2]);
+      else out.push(mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
     }
+    if (locked.length) out.push(lockBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
     return [now ? `Одоо · ${now.years} нас` : partOf(c.id), nameOf(c, texts), out];
   }
   if (stop.kind === 'one') {
@@ -978,13 +1016,19 @@ function stopContent(stop, texts) {
     // the rewritten decade speaks of adult life, so childhood (0 and 10) keeps its own age text
     const own = (id) => (id === 'decades' && age < 20 && decade ? null : rwText(texts, id, n));
     const rwDecade = own('decades');
+    const locked = [];
     const blocks = chaptersAt(key).filter((ch) => own(ch.id) || (texts.chapters[ch.id]?.[n] && !(decade && ch.id === 'decades'))).map((ch) => {
       const title = ch.id === 'decades' ? `${age} наснаас ${age + 10} нас хүртэл` : nameOf(ch, texts);
       const rewritten = own(ch.id);
-      if (needOf(ch.id) > tier) return lockBlock(title, needOf(ch.id));
+      if (needOf(ch.id) > tier) { locked.push([title, needOf(ch.id)]); return null; }
       return rewritten ? mdBlock(title, '', rewritten) : block(title, ch.asks, fieldRows(texts.chapters[ch.id][n]));
-    });
-    if (decade && !rwDecade) blocks.push(block(`${age} наснаас ${age + 10} нас хүртэл`, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
+    }).filter(Boolean);
+    const decadeTitle = `${age} наснаас ${age + 10} нас хүртэл`;
+    if (decade && !rwDecade) {
+      if (needOf('decades') > tier) locked.push([decadeTitle, needOf('decades')]);
+      else blocks.push(block(decadeTitle, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
+    }
+    if (locked.length) blocks.push(lockBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
     return [PLACE[key] ?? `${age} нас · ${POINT_MEANINGS[key].word}`, numberName(n), blocks];
   }
   if (stop.kind === 'link') {
@@ -1317,21 +1361,34 @@ let last = performance.now();
 // ?rec: the show stands still between frames and is moved only by matrixSite.tick,
 // so a recording made slower than real time still comes out smooth
 const recording = query.has('rec');
-// watch the first seconds of the scene: if frames take longer than about 1/40 s on
-// average, draw with fewer pixels (each step a quarter less sharp), at most three times
-let speedFrames = 0; let speedSum = 0; let speedSteps = 0;
+// Frames are watched the whole time, not only at the start: the figure of stars and the
+// journey cost far more than the form, where the first check used to end. Whenever the
+// last 60 frames averaged slower than about 1/45 s, one step of quality goes (see
+// lighter): first sharpness down to one pixel per point, then the glow at half size,
+// then fewer edge samples. Steps never come back, so the picture does not pump.
+let speedFrames = 0; let speedSum = 0;
 function watchSpeed(dt) {
-  if (recording || speedSteps >= 3 || covered() || dt > 0.25) return;
+  if (recording || covered() || document.hidden || dt > 0.25 || dt <= 0) return;
   speedFrames += 1; speedSum += dt;
-  if (speedFrames < 90) return;
-  const slow = speedSum / speedFrames > 0.025;
+  if (speedFrames < 60) return;
+  const slow = speedSum / speedFrames > 0.022;
   speedFrames = 0; speedSum = 0;
-  if (!slow) { speedSteps = 3; return; }
-  const now = Math.min(window.devicePixelRatio, ratioCap);
-  if (now <= 1) { speedSteps = 3; return; }
-  ratioCap = Math.max(1, now - 0.25); speedSteps += 1;
-  resize();
+  if (slow) lighter();
 }
+// one step lighter; false when nothing is left to give up
+function lighter() {
+  const now = Math.min(window.devicePixelRatio, ratioCap);
+  if (now > 1) { ratioCap = Math.max(1, now - 0.25); resize(); return true; }
+  if (!bloomHalf) { bloomHalf = true; resize(); return true; }
+  if (samples > 0) {
+    samples = samples > 2 ? 2 : 0;
+    for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = samples; target.dispose(); }
+    return true;
+  }
+  return matrix.thinFigure();
+}
+// ?q=N starts N steps lighter (for measuring what each step buys)
+for (let k = Number(query.get('q')) || 0; k > 0; k -= 1) lighter();
 function frame(now) {
   const dt = (now - last) / 1000;
   advance(recording ? 0 : Math.min(0.05, dt));

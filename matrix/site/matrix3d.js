@@ -501,6 +501,14 @@ export function createMatrix() {
   const api = {
     group, nodes, seats, dim, focus: null, marker: null, overlay,
 
+    // a screen too slow for the figure draws only part of its stars (they lie in random
+    // order, so any first part is an even thinning); false when already thinned
+    thinFigure() {
+      if (figGeo.drawRange.count !== Infinity) return false;
+      figGeo.setDrawRange(0, Math.round(N * 0.55));
+      return true;
+    },
+
     // follow the matrix group with the overlay (call once a frame, before drawing it)
     syncOverlay() {
       group.updateMatrixWorld();
