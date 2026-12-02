@@ -62,12 +62,16 @@ const FRAMED = 47.7;
 // the frame (measured on v1-pair-matrix.mp4 by registering matrix-plate.png on it)
 const CLIP = { cx: 0.4911, cy: 0.4681, r: 0.367 };
 const film = $('film');
-const noIntro = query.has('skip') || query.has('demo') || query.has('vip') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A device set to show less motion still gets the film: it starts on the reader's own
+// tap and can be skipped, and with that setting the whole opening used to be left out
+// (many phones have it on, some for speed or to save the battery).
+const noIntro = query.has('skip') || query.has('demo') || query.has('vip');
 if (noIntro) $('filmbox').hidden = true;
 else {
   // a phone shows the film small and plays the lighter copy with ease
   const large = window.innerWidth >= 900 && window.innerWidth * Math.min(window.devicePixelRatio, 2) > 1500;
   film.src = asset(large ? 'film-all-1080.mp4' : 'film-all-720.mp4');
+  film.dataset.file = film.src;
 }
 
 const loader = new THREE.TextureLoader();
@@ -437,6 +441,7 @@ function enter(next) {
 
 const lift = () => { $('loader').classList.add('gone'); setTimeout(() => { $('loader').hidden = true; }, 600); };
 let filmOver = false;   // the film has played out, or cannot be played
+let started = false;    // the reader has tapped the start screen
 let tail = null;         // when the film ended, and the second it ended on
 
 function endIntro() {
@@ -1562,7 +1567,15 @@ function startScreen() {
       // so free to start by itself) the moment the song is really playing, so the two
       // begin on the same beat
       const song = sound.wanted() ? sound.open() : Promise.resolve(false);
-      song.catch(() => false).then(() => film.play()).catch(() => { filmOver = true; endIntro(); });
+      // The film is first started inside the tap too, and held: a phone that saves power
+      // or data refuses a film started a moment after the tap, and the opening was then
+      // skipped whole. Once started in a tap, the film may be started again freely.
+      film.play().catch(() => {});
+      film.pause();
+      started = true;
+      song.catch(() => false).then(() => film.play())
+        .catch(() => new Promise((again) => setTimeout(again, 300)).then(() => film.play()))
+        .catch(() => { filmOver = true; endIntro(); });
       screen.classList.add('gone');
       setTimeout(() => { screen.hidden = true; }, 900);
       resolve();
@@ -1572,7 +1585,17 @@ function startScreen() {
 if (noIntro) { endIntro(); warmScene(); }
 else {
   layoutFilm(introT);   // the box has its size before the first frame is drawn
-  film.addEventListener('error', () => { filmOver = true; if (state === 'intro') endIntro(); });
+  film.addEventListener('error', () => {
+    // the copy held in memory would not play: once more straight from the server
+    if (film.src !== film.dataset.file) {
+      film.src = film.dataset.file;
+      film.load();
+      if (started) film.play().catch(() => { filmOver = true; if (state === 'intro') endIntro(); });
+      return;
+    }
+    filmOver = true;
+    if (state === 'intro') endIntro();
+  });
   if (held) {
     // ?t= holds one moment of the film still
     const hold = () => { film.currentTime = Math.min(introT, FILM.length - 0.05); };
