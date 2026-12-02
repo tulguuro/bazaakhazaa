@@ -859,6 +859,39 @@ function moreBlock(titles, level) {
 // whole of what each package opens for this reader, stop by stop with their own numbers
 // and figures, so nothing about the package is left to guess.
 let gateTexts = null;
+// what a stop is about, in the reader's words: a package is first shown as a handful of
+// such subjects with how many chapters each has, and only then as the full list
+const TOPIC_OF = {
+  centre: 'Таны мөн чанар',
+  'top.mid': 'Авьяас', 'top.inner': 'Авьяас',
+  'right.mid': 'Мөнгө', 'right.inner': 'Мөнгө', 'loveMoney.mid': 'Мөнгө', 'loveMoney.money': 'Мөнгө',
+  'loveMoney.love': 'Хайр, харилцаа', 'bottom.inner': 'Хайр, харилцаа', sexuality: 'Хайр, харилцаа',
+  'bottom.mid': 'Удмын үйлийн үр', 'karmic-tails': 'Удмын үйлийн үр', 'family-comfort': 'Удмын үйлийн үр', 'family-programmes': 'Удмын үйлийн үр',
+  career: 'Ажил мэргэжил', 'age-now': 'Энэ насандаа', parents: 'Эцэг эх, хүүхэд', children: 'Эцэг эх, хүүхэд',
+  booking: 'Мэргэжлийн хүнтэй уулзах цаг',
+};
+function topicOf(stop) {
+  if (stop.kind === 'place' && stop.id in POINT_AGES) return 'Амьдралын үеүд';
+  if (stop.kind === 'link') return 'Зургаан холбоос';
+  if (stop.kind === 'pair') return 'Гол цэгүүдийн хослол';
+  if (stop.id.startsWith('destiny-')) return 'Амьдралын зорилго';
+  return TOPIC_OF[stop.id] ?? stop.group;
+}
+function topicList(items, withPaid) {
+  const ul = make('ul', 'pack__topics', '');
+  if (withPaid) ul.append(make('li', 'all', 'Төлбөртэй тайллын бүх бүлэг'));
+  const topics = new Map();
+  for (const item of items) topics.set(topicOf(item), [...(topics.get(topicOf(item)) ?? []), item]);
+  for (const [topic, stops] of topics) {
+    const li = make('li', '', topic);
+    // the ages themselves say more than a count; a meeting is one thing, not «1 chapter»
+    const ages = topic === 'Амьдралын үеүд' ? `${stops.map((stop) => POINT_AGES[stop.id]).join(', ')} нас` : '';
+    const note = ages || (stops[0].kind === 'booking' ? '' : `${stops.length} бүлэг`);
+    if (note) li.append(make('small', '', note));
+    ul.append(li);
+  }
+  return ul;
+}
 function lockBlock(titles, level) {
   const stops = route();
   const gate = make('section', 'gate', '');
@@ -871,18 +904,15 @@ function lockBlock(titles, level) {
     const items = stops.filter((s) => stopNeed(s) === lvl);
     const pack = make('div', `pack${lvl === level ? ' pack--here' : ''}`, '');
     pack.append(make('h3', '', TIERS[lvl]));
-    pack.append(make('p', 'pack__sub', lvl === 1
-      ? `Ерөнхий дэлгэрэнгүй тайлал, ${items.length} бүлэг`
-      : `${tier < 1 ? 'Төлбөртэй тайллын бүх бүлэг, дээр нь ' : ''}${items.length} бүлэг. Мэргэжлийн хүнтэй биечлэн уулзах цагаа энэ сайтаас захиална`));
+    pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
+    pack.append(topicList(items, lvl === 2 && tier < 1));
     const button = make('button', 'cta cta--small', 'Төлбөр төлөх');
     button.type = 'button';
     button.addEventListener('click', () => pay(lvl));
     pack.append(button);
-    // the list of what the package opens: open on a wide screen; folded on a phone, so
-    // both packages are seen at once without scrolling past the first one's list
+    // the full list of what the package opens, stop by stop, folded under the subjects
     const list = make('details', 'pack__list', '');
-    list.open = window.innerWidth > 860;
-    list.append(make('summary', '', `Юу нээгдэх вэ · ${items.length} бүлэг`));
+    list.append(make('summary', '', `Бүгдийг харах · ${items.length} бүлэг`));
     pack.append(list);
     let group = '';
     for (const item of items) {

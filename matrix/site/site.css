@@ -457,6 +457,12 @@ html, body {
 .pack h3 { font-size: 21px; margin-bottom: 0; }
 .pack__sub { margin: 0 auto 16px; max-width: 34ch; font: 400 13px/1.55 var(--sans); color: var(--dim); }
 .pack h4 { margin: 20px 0 4px; font: 500 10px/1 var(--sans); letter-spacing: 0.26em; text-transform: uppercase; color: var(--dim); text-align: left; }
+.pack__topics { margin: 0 0 18px; padding: 0; list-style: none; text-align: left; }
+.pack__topics li { display: flex; align-items: baseline; justify-content: flex-start; gap: 14px; padding: 9px 2px; border-bottom: 1px solid rgba(244, 236, 220, 0.08); font: 500 19px/1.25 var(--serif); }
+.pack__topics li::before { content: '✦'; flex: none; margin-right: -4px; font-size: 9px; color: var(--gold); transform: translateY(-3px); }
+.pack__topics li small { margin-left: auto; white-space: nowrap; font: 500 11px/1 var(--sans); letter-spacing: 0.08em; color: var(--dim); }
+.pack__topics li.all { color: var(--gold); }
+.pack .cta { margin-bottom: 4px; }
 .pack__list summary { margin-top: 14px; font: 500 10px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); cursor: pointer; list-style: none; }
 .pack__list summary::-webkit-details-marker { display: none; }
 .pack__list summary::after { content: ' ▾'; }
