@@ -610,6 +610,30 @@ const valueAt = (m, key) => {
 };
 const numberName = (n) => `${n} · ${TALENTS[n].name}`;
 const placeName = (key) => PLACE[key] ?? `${POINT_AGES[key]} нас · ${POINT_MEANINGS[key].word}`;
+// The small numbers on the lines have no name of their own («the upper middle number»
+// says only where it stands, and the little map beside it shows that): they are named
+// by what is read there.
+const UNNAMED = ['top.mid', 'top.inner', 'right.mid', 'right.inner', 'bottom.mid', 'bottom.inner', 'left.mid', 'left.inner'];
+function placeTitle(key, texts) {
+  const read = UNNAMED.includes(key) ? chaptersAt(key).map((c) => nameOf(c, texts)) : [];
+  return read.length ? read.slice(0, 2).join(' · ') : placeName(key);
+}
+// a little map of the matrix with the places of a stop lit: where on the matrix it is read
+const SVG = 'http://www.w3.org/2000/svg';
+function placeIcon(keys, ring = false) {
+  const R = matrix.seats.top.at.y;
+  const at = (key) => { const p = matrix.seats[key]?.at; return p ? [p.x / R, -p.y / R] : null; };
+  const pts = (list) => list.map((key) => at(key).map((v) => v.toFixed(3)).join(',')).join(' ');
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '-1.3 -1.3 2.6 2.6');
+  svg.setAttribute('class', `where${ring ? ' where--ring' : ''}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const lit = keys.map(at).filter(Boolean);
+  svg.innerHTML = `<circle class="where__ring" r="1"/><polygon points="${pts(['left', 'top', 'right', 'bottom'])}"/><polygon points="${pts(['tl', 'tr', 'br', 'bl'])}"/>`
+    + `<path d="M-1 0H1M0-1V1"/>${lit.map(([x, y]) => `<circle class="where__dot" cx="${x.toFixed(3)}" cy="${y.toFixed(3)}" r="0.17"/>`).join('')}`;
+  return svg;
+}
+const stopIcon = (stop) => placeIcon(stop.seats, stop.kind === 'age');
 
 // every text the journey shows: the chapters in the person's gender, the six
 // links, and the combinations (written for a pair of places, or the general one)
@@ -865,7 +889,7 @@ function lockBlock(titles, level) {
       if (item.group !== group) { group = item.group; list.append(make('h4', '', group)); }
       const [name, numbers] = gateTexts ? stopLabel(item, gateTexts) : [item.id, ''];
       const row = make('div', `pack__row${item === (wanted ?? current) ? ' here' : ''}`, '');
-      row.append(stopArt(item, numbers, gateTexts, 3), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
+      row.append(stopIcon(item), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
       list.append(row);
     }
     packs.append(pack);
@@ -942,7 +966,7 @@ function stopLabel(stop, texts) {
   if (stop.kind === 'compat') return ['Амин тоогоор тохирол', `${couple.a} + ${couple.b}`];
   if (stop.kind === 'zone') return [texts.zones[stop.id]?.name ?? stop.zone.name, numbers(stop.zone.at)];
   if (stop.kind === 'portrait') return [person.portrait?.title ?? 'Хөрөг', String(m.points.centre)];
-  if (stop.kind === 'place') return [placeName(stop.id), String(valueAt(m, stop.id))];
+  if (stop.kind === 'place') return [placeTitle(stop.id, texts), String(valueAt(m, stop.id))];
   if (stop.kind === 'link') return [texts.links[stop.id]?.name ?? stop.id, String(m[stop.prop].value)];
   if (stop.kind === 'pair') return [`${POINT_NAMES[stop.seats[0]]} ба ${POINT_NAMES[stop.seats[1]].toLowerCase()}`, numbers(stop.seats).replace(' · ', ' + ')];
   if (stop.kind === 'famous') return [texts.famous?.title ?? 'Алдартнууд', ''];
@@ -996,7 +1020,8 @@ function stopContent(stop, texts) {
         const need = stopNeed(item);
         const card = make('button', `card${need > tier ? ' locked' : ''}`, '');
         card.type = 'button';
-        card.append(stopArt(item, numbers, texts, 3));
+        const art = stopArt(item, numbers, texts, 3);
+        card.append(art.classList.contains('art--none') ? stopIcon(item) : art);
         if (numbers) card.append(make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
         card.append(make('span', 'card__name', name));
         if (need > tier) card.append(make('small', `toc__tier${need === 2 ? ' vip' : ''}`, need === 2 ? 'VIP' : 'Төлбөртэй'));
@@ -1159,7 +1184,7 @@ function stopContent(stop, texts) {
       else blocks.push(block(decadeTitle, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
     }
     if (locked.length) blocks.push(moreBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
-    return [PLACE[key] ?? `${age} нас · ${POINT_MEANINGS[key].word}`, numberName(n), blocks];
+    return [placeTitle(key, texts), numberName(n), blocks];
   }
   if (stop.kind === 'link') {
     const file = texts.links[stop.id];

@@ -13,6 +13,13 @@
 /* Cormorant's own digits are old-style (uneven heights, off the line). Every `font:`
    shorthand resets the setting, so it is forced everywhere. */
 * { font-variant-numeric: lining-nums !important; }
+/* every scrolling part has the site's own thin gold bar, never the browser's grey one */
+* { scrollbar-width: thin; scrollbar-color: rgba(232, 199, 140, 0.45) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(232, 199, 140, 0.4); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(232, 199, 140, 0.7); }
+::-webkit-scrollbar-corner { background: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: #03050b; color: var(--ink); font-family: var(--sans);
@@ -215,7 +222,6 @@ html, body {
    costs); the soft edges are two sticky shades, not a mask, so scrolling repaints nothing */
 .reading__scroll {
   flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 8px;
-  scrollbar-width: thin; scrollbar-color: rgba(244, 236, 220, 0.25) transparent;
 }
 .reading__scroll::before, .reading__scroll::after {
   content: ''; position: sticky; z-index: 1; display: block; pointer-events: none;
@@ -460,12 +466,12 @@ html, body {
 .pack__row span { min-width: 0; }
 .pack__row b { font: 600 19px/1 var(--serif); color: var(--gold); white-space: nowrap; }
 .pack__row.here span { color: var(--gold); }
-.pack__row .art { --d: 32px; flex: none; min-width: 32px; height: 32px; }
-.pack__row .art--2 img, .pack__row .art--3 img { width: 32px; height: 32px; }
-.pack__row .art img + img { margin-left: -12px; }
-.pack__row .art::before, .pack__row .art--1::after { display: none; }
-.pack__row .art--none { border-radius: 50%; border: 1px dashed rgba(232, 199, 140, 0.3); }
-.pack__row .art--none::after { font-size: 11px; }
+.where { flex: none; width: 34px; height: 34px; overflow: visible; }
+.where circle.where__ring, .where polygon, .where path { fill: none; stroke: rgba(232, 199, 140, 0.34); stroke-width: 0.045; }
+.where__dot { fill: var(--gold); filter: drop-shadow(0 0 0.12px rgba(232, 199, 140, 0.9)); }
+.where--ring circle.where__ring { stroke: var(--gold); stroke-width: 0.11; }
+.card .where { width: 56px; height: 56px; margin-bottom: 10px; }
+.card.locked .where { opacity: 0.7; }
 /* the VIP booking form */
 .booking .book-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font: 500 10px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
 .booking input, .booking select, .booking textarea {
