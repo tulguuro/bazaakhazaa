@@ -835,6 +835,8 @@ const stopNeed = (stop) => {
   if (stop.kind === 'portrait' || stop.kind === 'famous' || stop.kind === 'contents') return 0;
   if (stop.kind === 'place') return Math.min(...chaptersAt(stop.id).map((c) => needOf(c.id)));
   if (stop.kind === 'age' || stop.kind === 'career') return 1;
+  // the couple's reading is part of the paid reading (owner, 2026-12-03)
+  if (mode === 'couple') return 1;
   return 2;
 };
 function pay(level) {
