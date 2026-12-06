@@ -1212,6 +1212,7 @@ const sound = createSound($('sound'), asset('urianhai-udgan.mp3'), {
 function endFilm() {
   if (!filmOn) return;
   filmOn = false;
+  document.body.classList.remove('filming');
   filmv.pause();
   film.classList.add('out');
   setTimeout(() => film.remove(), 1300);
@@ -1221,6 +1222,7 @@ function endFilm() {
 }
 if (noFilm) film.remove();
 else {
+  document.body.classList.add('filming');
   filmv.src = asset(innerWidth < 900 ? 'film-all-720.mp4' : 'film-all-1080.mp4');
   const go = $('film-go');
   const ready = () => { go.disabled = false; film.classList.add('ready'); };
