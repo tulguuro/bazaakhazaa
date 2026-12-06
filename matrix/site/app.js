@@ -1204,6 +1204,8 @@ const FILM_END = 57.98;
 const film = $('film'); const filmv = $('filmv');
 const noFilm = ['skip', 'demo', 'vip'].some((key) => query.has(key));
 let filmOn = !noFilm;
+// the song is open at every visit (owner, 2026-12-06): closing it holds for that visit only
+try { localStorage.removeItem('matrix-sound'); } catch { /* private window */ }
 const sound = createSound($('sound'), asset('urianhai-udgan.mp3'), {
   position: () => (filmOn && !filmv.paused ? filmv.currentTime : null),
   after: FILM_END,
