@@ -65,7 +65,7 @@ const film = $('film');
 // A device set to show less motion still gets the film: it starts on the reader's own
 // tap and can be skipped, and with that setting the whole opening used to be left out
 // (many phones have it on, some for speed or to save the battery).
-const noIntro = query.has('skip') || query.has('demo') || query.has('vip');
+const noIntro = query.has('skip') || query.has('home') || query.has('demo') || query.has('vip');
 if (noIntro) $('filmbox').hidden = true;
 else {
   // a phone shows the film small and plays the lighter copy with ease
@@ -397,7 +397,7 @@ function introAt(t) {
 }
 
 // ── after the intro
-const form = $('form'); const amin = $('amin'); const journey = $('journey'); const reading = $('reading'); const form2 = $('form2');
+const form = $('form'); const amin = $('amin'); const journey = $('journey'); const reading = $('reading'); const form2 = $('form2'); const home = $('home'); const report = $('report'); const calc = $('calc');
 const show = (el) => { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); };
 const hide = (el) => { el.classList.remove('on'); el.hidden = true; };
 
@@ -421,13 +421,15 @@ function enter(next) {
   matrix.setBeam(null);
   matrix.setMarker(null);
   current = null;
-  for (const el of [form, amin, journey, reading, form2]) hide(el);
+  for (const el of [home, form, amin, journey, reading, form2, report, calc]) hide(el);
   $('skip').hidden = next !== 'intro';
   caption.style.opacity = '0';
   veil.style.opacity = '0';
-  if (next === 'form') { mode = 'person'; show(form); view.wantFigure = 0; view.wantDim = 1; }
+  if (next === 'home') { show(home); home.scrollTop = 0; view.wantFigure = 0; view.wantDim = 1; }
+  if (next === 'form') { mode = 'person'; setStep(1); show(form); view.wantFigure = 0; view.wantDim = 1; }
   if (next === 'partner') { show(form2); view.wantFigure = 0; view.wantDim = 1; }
-  if (next === 'reveal') { view.wantFigure = 0; view.wantDim = 1; }
+  if (next === 'reveal') { view.wantFigure = 0; view.wantDim = 1; showCalc(); }
+  if (next === 'report') { show(report); report.scrollTop = 0; view.wantFigure = 0; view.wantDim = 1; }
   if (next === 'amin') { show(amin); view.wantFigure = 1; view.wantDim = 0.14; }
   if (next === 'journey') {
     $('own').hidden = mode !== 'couple';
@@ -473,7 +475,7 @@ function endIntro() {
   camera.lookAt(view.look);
   camera.setViewOffset(W, H, view.side, view.bottom / 2, W, H);
   handedOver = noIntro || skipped ? null : time;
-  enter('form');
+  enter(query.has('skip') ? 'form' : 'home');
 }
 let handedOver = null;   // when the film handed over to the scene
 // the view's halfway point stands where the view is, so the next move sets off from rest
@@ -483,6 +485,24 @@ function settleView() {
 
 const sentences = (text, n) => text.split(/(?<=[.!?])\s+/).slice(0, n).join(' ');
 
+// While the numbers arrive on the matrix, what has been worked out is told line by line
+// (salkhi-us.merge.mn does the same while it counts): the last line comes as they end.
+function showCalc() {
+  const lines = mode === 'couple'
+    ? [`${couple.names.join(' ба ')}`, `Амин тоо: ${couple.a} ба ${couple.b}`, `Тайллын ${route().length} бүлэг бэлэн боллоо`]
+    : [`Төрсөн өдөр: ${person.birth.replace(/-/g, '.')}`, `Амин тоо: ${numberName(person.n)}`, `Таны дүр: ${FIGURES[person.n].name}`,
+      `Тайллын ${route().length} бүлэг бэлэн боллоо`];
+  $('calc-title').textContent = mode === 'couple' ? 'Хосын матрицыг бодож байна' : 'Матрицыг тань бодож байна';
+  const step = (REVEAL_T - 1.6) / lines.length;
+  $('calc-list').replaceChildren(...lines.map((text, k) => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    li.style.setProperty('--at', `${(0.9 + k * step).toFixed(2)}s`);
+    if (k === lines.length - 1) li.className = 'last';
+    return li;
+  }));
+  show(calc);
+}
 async function submit() {
   const [year, month, day] = ['year', 'month', 'day'].map((id) => Number($(id).value.trim()));
   const error = $('error');
@@ -530,15 +550,91 @@ async function submit() {
   enter('reveal');
 }
 
-form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+// The form asks one thing to a screen: who the reading is for, then the birth date.
+let step = 1;
+const stepReady = () => (step === 1 ? Boolean(gender) : ['year', 'month', 'day'].every((id) => $(id).value.trim()));
+const markReady = () => $('wnext').classList.toggle('wait', !stepReady());
+function setStep(n) {
+  form.style.setProperty('--dx', n < step ? '-16px' : '16px');
+  step = n;
+  for (const el of form.querySelectorAll('.birth__step')) {
+    const on = Number(el.dataset.step) === n;
+    el.classList.toggle('on', on);
+    el.inert = !on;
+  }
+  $('wcount').textContent = `${n} / 2`;
+  $('wnext').textContent = n === 2 ? 'Матрицаа нээх' : 'Үргэлжлүүлэх';
+  $('error').textContent = '';
+  markReady();
+}
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (step === 2) { submit(); return; }
+  if (!gender) { $('error').textContent = 'Хүйсээ сонгоно уу.'; return; }
+  setStep(2);
+  $('year').focus({ preventScroll: true });
+});
+$('wback').addEventListener('click', () => { if (step === 2) setStep(1); else enter('home'); });
+for (const button of home.querySelectorAll('[data-open]')) button.addEventListener('click', () => enter('form'));
+// The twenty-two figures as a deck of cards on the home page. A card is the number in
+// its plate, the picture and the name, in a gold frame; a press opens it large, with
+// who the figure was and what the number means.
+function figureCard(n, large) {
+  // (the page's own `make` is set up further down, after this deck is built)
+  const make = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+  const card = document.createElement(large ? 'div' : 'button');
+  card.className = 'tcard';
+  if (!large) card.type = 'button';
+  // each card lies a little askew, always the same way for the same number
+  card.style.setProperty('--r', `${(((n * 37) % 11) - 5) * 0.22}deg`);
+  const frame = make('span', 'tcard__frame', '');
+  const img = document.createElement('img');
+  img.src = asset(large ? `figures/${n}.jpg` : `figures/t/${n}.webp`);
+  img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
+  const name = FIGURES[n].name;
+  frame.append(make('i', 'tcard__num', String(n)), img, make('b', `tcard__name${name.length > 14 ? ' long' : ''}`, name));
+  card.append(frame);
+  if (!large) { card.append(make('span', 'tcard__cap', TALENTS[n].name)); card.setAttribute('aria-label', `${n}, ${name}`); }
+  return card;
+}
+const cardView = $('cardview');
+let cardFrom = null;
+function openCard(n, from) {
+  cardFrom = from;
+  $('cardview-card').replaceChildren(figureCard(n, true));
+  $('cardview-kicker').textContent = `${n} · ${TALENTS[n].name}`;
+  $('cardview-name').textContent = FIGURES[n].name;
+  $('cardview-lead').textContent = TALENTS[n].text;
+  $('cardview-story').textContent = FIGURES[n].story;
+  cardView.hidden = false;
+  cardView.querySelector('.cardview__box').scrollTop = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => cardView.classList.add('on')));
+  $('cardview-close').focus({ preventScroll: true });
+}
+function closeCard() {
+  if (cardView.hidden) return;
+  cardView.classList.remove('on');
+  setTimeout(() => { if (!cardView.classList.contains('on')) cardView.hidden = true; }, 350);
+  cardFrom?.focus({ preventScroll: true });
+}
+for (let n = 1; n <= 22; n += 1) {
+  const card = figureCard(n, false);
+  card.addEventListener('click', () => openCard(n, card));
+  $('home-figures').append(card);
+}
+$('cardview-close').addEventListener('click', closeCard);
+cardView.addEventListener('click', (e) => { if (e.target === cardView) closeCard(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
+$('cardview-go').addEventListener('click', () => { closeCard(); cardFrom = null; enter('form'); });
 // the date is typed in one go: digits only, a full part passes on to the next one, and
 // deleting in an empty part steps back
-for (const ids of [['year', 'month', 'day', 'father'], ['year2', 'month2', 'day2', 'name2']]) {
+for (const ids of [['year', 'month', 'day', 'wnext'], ['year2', 'month2', 'day2', 'name2']]) {
   ids.slice(0, 3).forEach((id, k) => {
     const input = $(id);
     input.addEventListener('input', () => {
       const digits = input.value.replace(/\D/g, '').slice(0, input.maxLength);
       if (digits !== input.value) input.value = digits;
+      markReady();
       // a month or a day is full at two digits, or at one that cannot start a longer number
       const full = digits.length === input.maxLength || (k === 1 && Number(digits) > 1) || (k === 2 && Number(digits) > 3);
       if (full && document.activeElement === input) $(ids[k + 1]).focus();
@@ -552,6 +648,8 @@ for (const button of document.querySelectorAll('.gender button')) {
   button.addEventListener('click', () => {
     gender = button.dataset.g;
     for (const b of document.querySelectorAll('.gender button')) b.setAttribute('aria-checked', String(b === button));
+    $('error').textContent = '';
+    markReady();
   });
 }
 $('skip').addEventListener('click', endIntro);
@@ -844,8 +942,18 @@ function pay(level) {
   const next = wanted ?? current;
   const then = afterPay;
   closeOffer();
+  reportKey = '';
   if (then) { then(); return; }
-  if (next) goTo(next);
+  // the document is drawn again with what is now open; the part asked for opens if the payment reached it
+  if (state === 'report') {
+    buildReport().then((texts) => {
+      if (!next || !sections.has(next) || isClosed(next)) return;
+      openSection(next, texts);
+      sections.get(next).scrollIntoView({ block: 'start' });
+    });
+    return;
+  }
+  if (next && !isClosed(next)) goTo(next);
 }
 // The way into the paid parts is a window that comes up when the reader goes on to
 // something closed: the two packages side by side, each with all it opens. The page
@@ -1274,94 +1382,148 @@ function stopContent(stop, texts) {
   return ['Хослол', `${POINT_NAMES[p]} ба ${POINT_NAMES[q].toLowerCase()}`, blocks];
 }
 
-let current = null; // the stop being read
-async function goTo(stop) {
-  if (stop && mode !== 'couple' && !person) return; // pressed before the matrix is worked out
-  // a stop wholly above the reader's package is not opened: the window of packages comes
-  // up over the page they are on (places and the age chapter close chapter by chapter;
-  // the booking of a meeting is how VIP is bought, so it is always open)
-  if (stop && stop !== CONTENTS && mode !== 'couple' && !['place', 'age', 'booking'].includes(stop.kind) && stopNeed(stop) > tier) { offer(stopNeed(stop), stop); return; }
-  closeOffer();
-  current = stop;
+let current = null; // the part of the reading that is open and was last touched
+// what is still closed to this reader (places and the age chapter close chapter by
+// chapter inside their own text; the booking of a meeting is how VIP is bought)
+const isClosed = (stop) => mode !== 'couple' && !['place', 'age', 'booking'].includes(stop.kind) && stopNeed(stop) > tier;
+function lightStop(stop) {
   matrix.focus = stop && stop.kind !== 'portrait' ? stop.seats : null;
   matrix.setBeam(stop ? stop.beam ?? (stop.seats.length === 2 ? stop.seats : null) : null);
-  // the chapters about age mark the person's place on the age ring
   const agePoint = stop?.kind === 'age' ? currentAge(person.m) : null;
   matrix.setMarker(agePoint ? agePoint.years ?? agePoint.from : null);
-  if (!stop) { $('r-scroll').classList.remove('swap'); hide(reading); if (state === 'journey') show(journey); return; }
-  hide(journey);
-  // from one stop to the next the words fade out and the new ones fade in, rather than
-  // the panel going blank and filling at once while the view moves
-  const scroll = $('r-scroll');
-  if (!reading.hidden) {
-    scroll.classList.add('swap');
-    await new Promise((done) => { setTimeout(done, 200); });
-    if (current !== stop) return;
-  }
-  const body = $('r-body');
-  body.replaceChildren();
-  $('r-kicker').textContent = '';
-  $('r-title').textContent = '';
-  $('r-count').textContent = stop === CONTENTS ? '' : `${route().indexOf(stop) + 1} / ${route().length}`;
-  show(reading);
-  const texts = await (mode === 'couple' ? couple.texts : personTexts());
-  if (current !== stop) return;
-  gateTexts = texts;
-  const [kicker, title, blocks] = stopContent(stop, texts);
-  // a stop wholly above the person's tier shows only its lock (places and the age
-  // chapter lock chapter by chapter inside stopContent)
-  $('r-kicker').textContent = kicker;
-  $('r-title').textContent = title;
-  reading.classList.toggle('reading--toc', stop === CONTENTS);
-  const hero = $('r-hero');
-  hero.replaceChildren();
-  if (stop !== CONTENTS && mode !== 'couple') {
-    const numbers = stopLabel(stop, texts)[1];
-    if (numbers) {
-      const art = stopArt(stop, numbers, texts, 3);
-      hero.append(art, make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
-      const own = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))];
-      const names = art.names ?? (own.length === 1 && FIGURES[own[0]] ? [FIGURES[own[0]].name] : []);
-      hero.append(make('small', 'hero__names', names.join(' · ')));
+}
+// ── The reading is one document (owner, 2026-12-04, after salkhi-us.merge.mn): a head
+// that says whose it is, then every part in the order of the route, each opened where
+// it stands. A closed part says which package opens it; the packages close the page
+// and stay within reach in a bar at the foot of the screen.
+let reportKey = '';
+const sections = new Map(); // stop → its section
+function openSection(stop, texts) {
+  const sec = sections.get(stop);
+  if (!sec) return;
+  current = stop;
+  lightStop(stop);
+  const body = sec.querySelector('.rsec__body');
+  if (!body.childElementCount) {
+    const [kicker, title, blocks] = stopContent(stop, texts);
+    if (mode !== 'couple') {
+      const numbers = stopLabel(stop, texts)[1];
+      if (numbers) {
+        const hero = make('div', 'hero', '');
+        const art = stopArt(stop, numbers, texts, 3);
+        hero.append(art);
+        const own = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))];
+        const names = art.names ?? (own.length === 1 && FIGURES[own[0]] ? [FIGURES[own[0]].name] : []);
+        hero.append(make('small', 'hero__names', names.join(' · ')));
+        body.append(hero);
+      }
     }
+    if (kicker) body.append(make('p', 'kicker', kicker));
+    body.append(...blocks);
+    // a first heading that only repeats the part's name is left out
+    const same = (text) => String(text ?? '').replace(/[-·\s]+/g, ' ').trim().toLowerCase();
+    const head = body.querySelector(':scope > .chapter:first-of-type > h3, :scope > section:first-of-type > h3');
+    const name = sec.querySelector('.rsec__name').firstChild.textContent;
+    if (head && [title, name].some((t) => same(head.textContent) === same(t))) head.hidden = true;
   }
-  body.append(...blocks);
-  // a first heading that only repeats the stop's title is left out
-  const same = (text) => String(text ?? '').replace(/[-·\s]+/g, ' ').trim().toLowerCase();
-  const head = body.querySelector(':scope > .chapter:first-of-type > h3, :scope > section:first-of-type > h3');
-  if (head && same(head.textContent) === same(title)) head.hidden = true;
-  scroll.scrollTop = 0;
-  scroll.classList.remove('swap');
-  followed = null;
+  body.hidden = false;
+  sec.classList.add('open');
+  sec.querySelector('.rsec__head').setAttribute('aria-expanded', 'true');
 }
-// While a stop is read, the places of the block in view light up on the matrix: a
-// number's places, both places of a pair, the three of the tail. Above the first such
-// block the whole stop is lit, as when it opened.
-let followed = null;
-function followReading() {
-  if (!current || reading.hidden) return;
-  const scroll = $('r-scroll');
-  const line = scroll.getBoundingClientRect().top + scroll.clientHeight * 0.38;
-  let chosen = null;
-  for (const section of $('r-body').querySelectorAll('[data-seats]')) {
-    if (section.getBoundingClientRect().top <= line) chosen = section; else break;
+function closeSection(stop) {
+  const sec = sections.get(stop);
+  sec.querySelector('.rsec__body').hidden = true;
+  sec.classList.remove('open');
+  sec.querySelector('.rsec__head').setAttribute('aria-expanded', 'false');
+  if (current === stop) { current = null; lightStop(null); }
+}
+function reportHead() {
+  const out = [make('p', 'report__brand', 'Хувь тавилангийн матриц')];
+  const facts = make('dl', 'report__facts', '');
+  const fact = (label, value, strong = false) => {
+    if (!value) return;
+    const dd = make('dd', '', '');
+    dd.append(strong ? make('b', '', value) : value);
+    facts.append(make('dt', '', label), dd);
+  };
+  if (mode === 'couple') {
+    out.push(make('h1', '', 'Хосын матрицын тайлал'));
+    fact('Хос', couple.names.join(' ба '), true);
+    fact('Амин тоо', `${numberName(couple.a)} ба ${numberName(couple.b)}`);
+  } else {
+    out.push(make('h1', '', 'Матрицын тайлал'));
+    fact('Нэр', [$('father').value.trim(), $('name').value.trim()].filter(Boolean).join(' '), true);
+    fact('Төрсөн', person.birth.replace(/-/g, '.'));
+    fact('Амин тоо', numberName(person.n));
+    fact('Дүр', FIGURES[person.n].name);
   }
-  const seats = chosen ? chosen.dataset.seats.split(' ') : null;
-  const key = seats ? seats.join(' ') : '';
-  if (key === followed) return;
-  followed = key;
-  const stopSeats = current.kind !== 'portrait' ? current.seats : null;
-  matrix.focus = seats ?? stopSeats;
-  const path = seats && seats.length > 1 ? (seats.length === 3 && seats.every((s) => TAIL_SEATS.includes(s)) ? ['bottom.inner', 'bottom'] : seats.slice(0, 2)) : null;
-  matrix.setBeam(seats ? path : current.beam ?? (current.seats.length === 2 ? current.seats : null));
+  out.push(facts);
+  return out;
 }
-let followQueued = false;
-$('r-scroll').addEventListener('scroll', () => {
-  if (followQueued) return;
-  followQueued = true;
-  requestAnimationFrame(() => { followQueued = false; followReading(); });
-}, { passive: true });
-const travel = (step) => goTo(route()[(route().indexOf(current) + step + route().length) % route().length]);
+async function buildReport() {
+  const key = [mode, person?.birth, person?.gender, mode === 'couple' ? `${couple.a}+${couple.b}` : '', tier].join('|');
+  const texts = await (mode === 'couple' ? couple.texts : personTexts());
+  gateTexts = texts;
+  if (key === reportKey) return texts;
+  reportKey = key;
+  const sheet = $('report-sheet');
+  sheet.replaceChildren(...reportHead());
+  sections.clear();
+  const stops = route();
+  let group = '';
+  for (const stop of stops) {
+    if (stop.group !== group) { group = stop.group; sheet.append(make('h2', '', group)); }
+    const [name, numbers] = stopLabel(stop, texts);
+    const closed = isClosed(stop);
+    const sec = make('section', `rsec${closed ? ' closed' : ''}`, '');
+    const head = make('button', 'rsec__head', '');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', 'false');
+    const label = make('span', 'rsec__name', name);
+    if (numbers) label.append(make('small', '', numbers.replace(/-/g, ' · ')));
+    head.append(stopIcon(stop), label, make('span', 'rsec__mark', closed ? TIERS[stopNeed(stop)] : ''));
+    const body = make('div', 'rsec__body', '');
+    body.hidden = true;
+    head.addEventListener('click', () => {
+      if (closed) { offer(stopNeed(stop), stop); return; }
+      if (sec.classList.contains('open')) closeSection(stop); else openSection(stop, texts);
+    });
+    sec.append(head, body);
+    sections.set(stop, sec);
+    sheet.append(sec);
+  }
+  const open = stops.filter((stop) => stopNeed(stop) <= tier).length;
+  // what is still closed, package by package, closes the document
+  if (mode !== 'couple' && tier < 2) sheet.append(make('h2', '', 'Тайллын багцууд'), lockBlock(null, tier + 1));
+  const end = make('div', 'report__end', '');
+  const way = (text, act) => { const b = make('button', 'ghost', text); b.type = 'button'; b.addEventListener('click', act); end.append(b); };
+  if (mode === 'couple') way('Өөрийн матриц', backToPerson);
+  else way('Хосын тохирол', () => $('pair').click());
+  way('Өөр өдөр', () => enter('form'));
+  sheet.append(end);
+  // the bar at the foot of the screen, while something is still closed
+  const bar = $('report-bar');
+  bar.hidden = mode === 'couple' || tier >= 2;
+  $('report-bar-text').textContent = `Таны тайллын ${stops.length} бүлгээс ${open} нь нээлттэй байна`;
+  return texts;
+}
+$('report-bar-go').addEventListener('click', () => offer(tier + 1));
+$('report-back').addEventListener('click', () => goTo(null));
+// to a part of the reading: the document comes up, the part opens and is brought into view
+async function goTo(stop) {
+  if (stop && mode !== 'couple' && !person) return; // pressed before the matrix is worked out
+  if (!stop) { current = null; lightStop(null); if (state === 'report') enter('journey'); return; }
+  if (stop !== CONTENTS && isClosed(stop)) { offer(stopNeed(stop), stop); return; }
+  closeOffer();
+  if (state !== 'report') enter('report');
+  const texts = await buildReport();
+  if (state !== 'report') return;
+  if (stop === CONTENTS) { report.scrollTo({ top: $('report-sheet').offsetTop - 70, behavior: 'smooth' }); return; }
+  openSection(stop, texts);
+  // the first part is read from the head of the document, any other from its own name
+  if (stop !== route()[0]) requestAnimationFrame(() => sections.get(stop)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+}
+const travel = (step) => goTo(route()[(Math.max(0, route().indexOf(current)) + step + route().length) % route().length]);
 // the stop that reads one seat: its own stop, or in a couple matrix the zone that reads that place alone
 const placeStop = (key) => route().find((stop) => (stop.kind === 'place' && stop.id === key)
   || (stop.kind === 'zone' && stop.zone.at.length === 1 && stop.zone.at[0] === key)) ?? null;
@@ -1372,9 +1534,7 @@ $('close').addEventListener('click', () => goTo(null));
 $('contents').addEventListener('click', () => goTo(CONTENTS));
 $('contents2').addEventListener('click', () => goTo(CONTENTS));
 window.addEventListener('keydown', (e) => {
-  if (state !== 'journey' || !current) return;
-  if (e.key === 'ArrowRight') travel(1);
-  if (e.key === 'ArrowLeft') travel(-1);
+  if (state !== 'report') return;
   if (e.key === 'Escape' && !$('offer').hidden) { closeOffer(); return; }
   if (e.key === 'Escape') goTo(null);
 });
@@ -1494,7 +1654,7 @@ for (const id of ['pair', 'pair0']) {
 $('back').addEventListener('click', () => enter('journey'));
 $('own').addEventListener('click', backToPerson);
 
-const bottomOf = { form, amin, journey, partner: form2 };
+const bottomOf = { form, amin, journey, partner: form2, reveal: calc };
 // how fast the view follows: a move is nine tenths done after about 1.3 seconds
 const MOVE_RATE = 4.2;
 function interactive(dt) {
@@ -1502,8 +1662,23 @@ function interactive(dt) {
   // the chapters of a stop take the right side of a wide screen, the lower part of a narrow one
   const wide = W > 860;
   const reads = current && !reading.hidden;
-  view.wantBottom = reads ? (wide ? 0 : reading.offsetHeight * 0.9) : el && !el.hidden ? el.offsetHeight + 8 : 0;
-  view.wantSide = 0; // the text is read in the middle of the screen, the matrix behind it
+  // the home page: the matrix stands beside its first words (over them on a narrow
+  // screen), and goes back to the middle, dimmed, as the page is scrolled on
+  const atHome = state === 'home';
+  const top = atHome ? Math.max(0, 1 - home.scrollTop / (H * 0.5)) : 0;
+  view.wantBottom = reads ? (wide ? 0 : reading.offsetHeight * 0.9)
+    : atHome ? (wide ? 0 : ($('home-text').offsetHeight + 36) * top)
+    : el && !el.hidden ? el.offsetHeight + 8 : 0;
+  view.wantSide = atHome && wide ? -W * 0.21 * top : 0; // elsewhere the matrix stands in the middle, the text over it
+  if (atHome) view.wantDim = 0.22 + 0.78 * top;
+  // the document: the matrix stands whole over its head and dims as the page is read on
+  const atReport = state === 'report';
+  if (atReport) {
+    const head = Math.max(0, 1 - report.scrollTop / (H * 0.4));
+    report.style.setProperty('--band', (1 - head).toFixed(2));
+    view.wantBottom = H * (wide ? 0.5 : 0.48) * head;
+    view.wantDim = 0.16 + 0.84 * head;
+  }
   // The view follows its goal through two points that each follow the one before in the
   // same way: a move then gathers speed gently, not only sets off from rest, and comes
   // to rest as gently. (With one such point a move of half the screen from stop to stop
@@ -1519,14 +1694,14 @@ function interactive(dt) {
   // The portrait keeps the whole matrix, with the amin too in stars over it.
   const portrait = current?.kind === 'portrait';
   if (state === 'journey') { view.wantFigure = portrait ? 1 : 0; view.wantDim = portrait ? 0.14 : 1; }
-  const places = !current || portrait ? [] : matrix.marker ? [matrix.marker] : current.seats.map((key) => matrix.seats[key].at);
+  const places = !current || portrait || atReport ? [] : matrix.marker ? [matrix.marker] : current.seats.map((key) => matrix.seats[key].at);
   const focus = places.length ? places.reduce((sum, p) => sum.add(p), V(0, 0, 0)).multiplyScalar(1 / places.length) : null;
   const span = focus ? Math.max(...places.map((p) => p.distanceTo(focus))) * 2 : 0;
   const goal = focus
     ? V(focus.x, focus.y, fitDistance(0) * Math.min(1, Math.max(wide ? 0.74 : 0.6, (span + 4.6) / 9.7)))
     // (the distance is set from where the panel will be, not where it is on the way: the
     // matrix then shrinks or grows in one go, in step with its move up or down)
-    : V(-pointer.x * 0.45, pointer.y * 0.3, fitDistance(view.wantBottom));
+    : V(-pointer.x * 0.45, pointer.y * 0.3, fitDistance(view.wantBottom) * (atHome && wide ? 1.22 : 1));
   mid.pos.lerp(goal, a); mid2.pos.lerp(mid.pos, a); view.pos.lerp(mid2.pos, a);
   mid.look.lerp(focus ? V(focus.x, focus.y, 0) : V(0, 0, 0), a); mid2.look.lerp(mid.look, a); view.look.lerp(mid2.look, a);
   camera.position.copy(view.pos);
@@ -1544,7 +1719,7 @@ function interactive(dt) {
   world.skyMat.color.setScalar(1.25);
 
   const s = time - stateStart;
-  if (state === 'form') { matrix.drawBlank(1); matrix.idle(time); }
+  if (state === 'form' || state === 'home') { matrix.drawBlank(1); matrix.idle(time); }
   if (state === 'reveal') {
     matrix.reveal(s);
     // one person goes on to the amin too, a couple straight to its first text

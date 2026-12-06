@@ -1,161 +1,171 @@
 <!doctype html>
 <html lang="mn">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Хувь тавилангийн матриц</title>
-  <meta name="robots" content="noindex">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="matrix/site/site.css?v=116">
-  <!-- The server lets browsers keep scripts for an hour. Raise every ?v= number
-       on this page together when any script or the style sheet changes, so a
-       visitor never runs a new file against an old one. -->
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./matrix/site/world.js": "./matrix/site/world.js?v=116",
-        "./matrix/site/matrix3d.js": "./matrix/site/matrix3d.js?v=116",
-        "./matrix/site/gfx.js": "./matrix/site/gfx.js?v=116",
-        "./matrix/site/sound.js": "./matrix/site/sound.js?v=116",
-        "./matrix/site/backdrop.js": "./matrix/site/backdrop.js?v=116",
-        "./matrix/site/figures.js": "./matrix/site/figures.js?v=116",
-        "./matrix/matrix.js": "./matrix/matrix.js?v=116",
-        "./matrix/draw.js": "./matrix/draw.js?v=116",
-        "./matrix/talents.js": "./matrix/talents.js?v=116",
-        "./matrix/chapters.js": "./matrix/chapters.js?v=116",
-        "./matrix/report.js": "./matrix/report.js?v=116",
-        "./matrix/couple.js": "./matrix/couple.js?v=116"
-      }
-    }
-  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хувь тавилангийн матриц</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="matrix/site/app.css?v=204">
 </head>
-<body>
-  <canvas id="scene"></canvas>
-  <canvas id="filmglow" class="filmglow" width="24" height="64" hidden aria-hidden="true"></canvas>
-  <div id="filmbox" class="filmbox" aria-hidden="true">
-    <video id="film" muted playsinline preload="auto" disableremoteplayback></video>
-  </div>
-  <div id="veil" aria-hidden="true"></div>
-  <!-- Sky and Earth pictures: Solar System Scope, https://www.solarsystemscope.com/textures/, CC BY 4.0.
-       The owner asked for no credit line on the scene (2026-11-20). -->
-  <div class="corner">
-    <button id="skip" class="ghost" type="button">Алгасах</button>
-    <button id="sound" class="sound" type="button" aria-pressed="false">
-      <svg class="sound__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-        <path class="sound__body" d="M3.5 9.6h3.2l4.8-3.8v12.4l-4.8-3.8H3.5z"/>
-        <path class="sound__wave sound__wave--1" d="M14.8 9.3a4 4 0 0 1 0 5.4"/>
-        <path class="sound__wave sound__wave--2" d="M17.4 6.9a7.3 7.3 0 0 1 0 10.2"/>
-        <path class="sound__mute" d="M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8"/>
-      </svg>
-      <span class="sound__label">Дуу нээх</span>
-    </button>
-  </div>
-  <p id="caption" class="caption" aria-live="polite"></p>
-  <p id="loader" class="loader">Одод цуглаж байна</p>
-  <div id="opening" class="start" hidden>
-    <button id="opening-go" class="start__go" type="button" disabled aria-label="Эхлэх">
-      <span class="start__ring" aria-hidden="true"></span>
-      <span class="start__word">Эхлэх</span>
-    </button>
+<body data-view="home">
+<div class="sky" aria-hidden="true"></div>
+
+<!-- the opening film: one tap starts it together with the song -->
+<div class="film" id="film">
+  <video id="filmv" muted playsinline preload="auto" disableremoteplayback></video>
+  <button id="film-go" class="film__go" type="button" disabled>Эхлэх</button>
+  <button id="film-skip" class="film__skip" type="button">Алгасах</button>
+</div>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="#" data-home><svg viewBox="0 0 28 30" aria-hidden="true"><circle cx="14" cy="9" r="6.5" fill="#e3cf9a"/><path d="M3 17a11 11 0 0 0 22 0a12.5 9 0 0 1-22 0z" fill="#e3cf9a"/></svg>Хувь тавилангийн матриц</a>
+  <a class="link" href="#figs">Дүрүүд</a><a class="link" href="#price">Үнэ</a>
+  <button id="sound" class="sound" type="button" aria-pressed="false">
+    <svg class="sound__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path class="sound__body" d="M3.5 9.6h3.2l4.8-3.8v12.4l-4.8-3.8H3.5z"/>
+      <path class="sound__wave sound__wave--1" d="M14.8 9.3a4 4 0 0 1 0 5.4"/>
+      <path class="sound__wave sound__wave--2" d="M17.4 6.9a7.3 7.3 0 0 1 0 10.2"/>
+      <path class="sound__mute" d="M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8"/>
+    </svg>
+    <span class="sound__label">Дуу нээх</span>
+  </button>
+  <a class="btn btn--s" href="#" data-open>Нээх</a>
+</div></header>
+
+<main id="home">
+  <div class="hero">
+    <div class="hero__t">
+      <p class="tag rv">Төрсөн өдрийн нууц зураг</p>
+      <h1 class="rv" style="--rd:.15s">Таныг төрөхөд<br><em>тэнгэрт бичигдсэн</em></h1>
+      <p class="rv" style="--rd:.3s">Төрсөн он, сар, өдөр тань 22 тооны нэг зураг болдог. Тэр зураг мөн чанар, авьяас, хайр, мөнгийг тань өгүүлнэ.</p>
+      <a class="btn rv" style="--rd:.45s" href="#" data-open>Матрицаа нээх</a>
+      <small class="rv" style="--rd:.6s">Амин тооны тайлал үнэгүй</small>
+    </div>
+    <div class="hero__mx"><svg id="mx-hero" class="mx" viewBox="-470 -470 940 940" aria-hidden="true"></svg></div>
+    <i class="hero__line"></i>
   </div>
 
-  <form id="form" class="birth" hidden novalidate>
-    <p class="birth__lead">Төрсөн өдрөө оруулна уу</p>
-    <div class="birth__row">
+  <section class="sec center"><div class="wrap">
+    <p class="tag rv">I</p><h2 class="rv">Гурван <em>алхам</em></h2>
+    <ol class="steps rv">
+      <li><div><h3>Төрсөн өдрөө оруулна</h3><p>Он, сар, өдөр, хүйс. Өөр юу ч асуухгүй.</p></div></li>
+      <li><div><h3>Матриц тань зурагдана</h3><p>Найман зүг, гурван давхар, голд нь амин тоо.</p></div></li>
+      <li><div><h3>Тайлалаа уншина</h3><p>Амин тоо, түүний дүрээс эхэлнэ. Цааш унших эсэхээ дараа нь шийднэ.</p></div></li>
+    </ol>
+  </div></section>
+
+  <div class="band"></div>
+
+  <section id="figs" class="sec center">
+    <div class="wrap"><p class="tag rv">II</p><h2 class="rv">22 тоо, <em>22 дүр</em></h2><p class="lead rv">Тоо бүр Монголын түүхийн нэг дүртэй. Амин тоо тань аль дүрийг заахыг матриц харуулна.</p></div>
+    <div class="strip rv" id="strip"></div>
+  </section>
+
+  <section id="price" class="sec center"><div class="wrap">
+    <p class="tag rv">III</p><h2 class="rv">Үнэ</h2><p class="lead rv">Эхлээд амин тоогоо үнэгүй үзнэ.</p>
+    <div class="cards rv">
+      <div class="card"><h3>Амин тооны тайлал</h3><strong>Үнэгүй</strong><p>Амин тоо, түүний дүр, мөн чанарын тань товч тайлал.</p></div>
+      <div class="card card--hi"><h3>Төлбөртэй тайлал</h3><strong>49 999₮</strong><p>Ерөнхий дэлгэрэнгүй тайлал, хосын зурхай.</p></div>
+      <div class="card"><h3>VIP</h3><strong>Цаг авна</strong><p>Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай.</p></div>
+    </div>
+    <a class="btn rv" href="#" data-open>Матрицаа нээх</a>
+  </div></section>
+</main>
+
+<!-- the birth form, one question to a screen -->
+<section id="formv" class="stage" hidden>
+  <form id="form" class="ask-form" novalidate>
+    <div class="ask-form__top"><button id="wback" class="textbtn" type="button">Буцах</button><span id="wcount">1 / 2</span></div>
+    <div class="ask on" data-step="1">
+      <h2>Таны нэр хэн бэ?</h2>
+      <div class="pairf">
+        <label class="field"><span>Эцгийн нэр</span><input id="father" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span>Нэр</span><input id="name" autocomplete="off" enterkeyhint="next"></label>
+      </div>
+      <div class="field">
+        <span id="gender-label">Хүйс</span>
+        <div class="gender" role="radiogroup" aria-labelledby="gender-label">
+          <button type="button" role="radio" aria-checked="false" data-g="female">Эмэгтэй</button>
+          <button type="button" role="radio" aria-checked="false" data-g="male">Эрэгтэй</button>
+        </div>
+      </div>
+      <p class="hint">Тайлал эрэгтэй, эмэгтэй хүнд өөр өөр бичигдсэн.</p>
+    </div>
+    <div class="ask" data-step="2">
+      <h2>Та хэзээ төрсөн бэ?</h2>
       <div class="date" role="group" aria-label="Төрсөн он, сар, өдөр">
-        <label class="date__year"><span>Он</span><input id="year" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
-        <label><span>Сар</span><input id="month" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
-        <label><span>Өдөр</span><input id="day" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span>Он</span><input id="year" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span>Сар</span><input id="month" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span>Өдөр</span><input id="day" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="done"></label>
       </div>
-      <label class="field"><span>Эцгийн нэр</span><input id="father" autocomplete="off" enterkeyhint="next"></label>
-      <label class="field"><span>Нэр</span><input id="name" autocomplete="off" enterkeyhint="done"></label>
-      <div class="gender" role="radiogroup" aria-label="Хүйс">
-        <button type="button" role="radio" aria-checked="false" data-g="male">Эрэгтэй</button>
-        <button type="button" role="radio" aria-checked="false" data-g="female">Эмэгтэй</button>
-      </div>
+      <p class="hint">Матрицыг төрсөн он, сар, өдрөөс бодож гаргана.</p>
     </div>
-    <p id="error" class="birth__error" role="alert"></p>
-    <button type="submit" class="cta cta--main">Матрицаа нээх</button>
+    <p id="error" class="err" role="alert"></p>
+    <button id="wnext" type="submit" class="btn">Үргэлжлүүлэх</button>
   </form>
+</section>
 
-  <form id="form2" class="birth birth--pair" hidden novalidate>
-    <p class="birth__lead">Хосынхоо төрсөн өдрийг оруулна уу</p>
-    <div class="birth__row">
-      <div class="date" role="group" aria-label="Хосын төрсөн он, сар, өдөр">
-        <label class="date__year"><span>Он</span><input id="year2" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
-        <label><span>Сар</span><input id="month2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
-        <label><span>Өдөр</span><input id="day2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
-      </div>
-      <label class="field"><span>Нэр</span><input id="name2" autocomplete="off" enterkeyhint="done"></label>
+<section id="pairv" class="stage" hidden>
+  <form id="form2" class="ask-form" novalidate>
+    <div class="ask-form__top"><button id="back2" class="textbtn" type="button">Буцах</button><span>Хос</span></div>
+    <h2>Хос тань хэзээ төрсөн бэ?</h2>
+    <div class="date" role="group" aria-label="Хосын төрсөн он, сар, өдөр">
+      <label class="field"><span>Он</span><input id="year2" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>Сар</span><input id="month2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>Өдөр</span><input id="day2" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off" enterkeyhint="next"></label>
     </div>
-    <p id="error2" class="birth__error" role="alert"></p>
-    <div class="birth__actions">
-      <button type="submit" class="cta cta--main">Тохирлыг нээх</button>
-      <button id="back" class="ghost" type="button">Буцах</button>
-    </div>
+    <label class="field"><span>Хосын нэр</span><input id="name2" autocomplete="off" enterkeyhint="done"></label>
+    <p id="error2" class="err" role="alert"></p>
+    <button type="submit" class="btn">Тохирлыг нээх</button>
   </form>
+</section>
 
-  <section id="amin" class="amin" hidden>
-    <p id="who" class="amin__who"></p>
-    <p id="amin-kicker" class="kicker"></p>
-    <h1 id="amin-title"></h1>
-    <p id="amin-name" class="amin__name"></p>
-    <p id="amin-keys" class="amin__keys"></p>
-    <div class="amin__text">
-      <p id="amin-text"></p>
-      <div class="amin__figure">
-        <p class="amin__figure-head">Таны дүр <span id="amin-figure"></span></p>
-        <p id="amin-figure-story" class="amin__figure-story"></p>
-        <button id="amin-figure-more" class="amin__figure-more" type="button" aria-expanded="false">Дэлгэрэнгүй</button>
-      </div>
-      <p id="amin-more"></p>
-    </div>
-    <div class="amin__actions">
-      <button id="go" class="cta" type="button">Хөргөө унших</button>
-      <button id="overview" class="ghost" type="button">Бүтэн матриц</button>
-      <button id="pair0" class="ghost" type="button">Хосын тохирол</button>
-      <button id="again" class="ghost" type="button">Өөр өдөр</button>
-    </div>
-  </section>
+<!-- the matrix draws itself; what has been worked out is told line by line -->
+<section id="reveal" class="stage reveal" hidden aria-live="polite">
+  <div class="reveal__in">
+    <svg id="mx-reveal" class="mx" viewBox="-470 -470 940 940"></svg>
+    <div class="calc"><p id="calc-title" class="tag"></p><ul id="calc-list" class="calc__list"></ul></div>
+  </div>
+</section>
 
-  <section id="journey" class="journey" hidden>
-    <p id="hint" class="journey__hint"></p>
-    <p class="journey__pay">
-      <button id="start" class="cta cta--small" type="button">Аяллыг эхлүүлэх</button>
-      <button id="contents2" class="ghost" type="button">Агуулга</button>
-      <button id="pair" class="ghost" type="button">Хосын тохирол</button>
-      <button id="own" class="ghost" type="button" hidden>Өөрийн матриц</button>
-      <button id="again2" class="ghost" type="button">Өөр өдөр</button>
-    </p>
-  </section>
+<!-- the reading: the matrix stays, the text runs beside it -->
+<section id="read" class="readv" hidden><div class="wrap">
+  <div class="read">
+    <div class="read__mx"><svg id="mx2" class="mx" viewBox="-470 -470 940 940"></svg><p id="where" class="read__where"></p></div>
+    <article class="art" id="art"></article>
+  </div>
+</div></section>
 
-  <aside id="reading" class="reading" hidden>
-    <div id="r-scroll" class="reading__scroll">
-      <div id="r-hero" class="hero"></div>
-      <p id="r-kicker" class="kicker"></p>
-      <h2 id="r-title"></h2>
-      <div id="r-body"></div>
-    </div>
-    <nav class="reading__nav" aria-label="Аялал">
-      <button id="prev" class="ghost" type="button">Өмнөх</button>
-      <span id="r-count"></span>
-      <button id="next" class="cta cta--small" type="button">Дараагийн цэг</button>
-      <button id="contents" class="ghost" type="button">Агуулга</button>
-      <button id="close" class="ghost" type="button">Матриц</button>
-    </nav>
-  </aside>
+<div id="lockbar" class="lockbar" hidden>
+  <span id="lockbar-text"></span>
+  <button id="lockbar-go" class="btn btn--s" type="button">Багц үзэх</button>
+</div>
 
-  <div id="offer" class="offer" hidden role="dialog" aria-modal="true" aria-label="Тайллын багцууд">
-    <div id="offer-box" class="offer__box">
-      <button id="offer-close" class="offer__close" type="button" aria-label="Хаах">✕</button>
-      <div id="offer-body"></div>
+<div id="offer" class="modal" hidden role="dialog" aria-modal="true" aria-label="Тайллын багцууд">
+  <div id="offer-box" class="modal__box">
+    <button id="offer-close" class="modal__close" type="button" aria-label="Хаах">✕</button>
+    <div id="offer-body"></div>
+  </div>
+</div>
+
+<!-- one figure's card, opened from the home page -->
+<div id="cardview" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cardview-name">
+  <div class="modal__box cardview__box">
+    <button id="cardview-close" class="modal__close" type="button" aria-label="Хаах">✕</button>
+    <img id="cardview-img" alt="">
+    <div>
+      <p id="cardview-kicker" class="eyebrow"></p>
+      <h2 id="cardview-name"></h2>
+      <p id="cardview-lead" class="cardview__lead"></p>
+      <p id="cardview-story" class="cardview__story"></p>
+      <button id="cardview-go" class="btn btn--ghost" type="button">Матрицаа нээх</button>
     </div>
   </div>
+</div>
 
-  <script type="module" src="matrix/site/main.js?v=116"></script>
+<script type="module" src="matrix/site/app.js?v=204"></script>
 </body>
 </html>
