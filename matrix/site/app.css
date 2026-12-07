@@ -4,6 +4,7 @@
   --bg: #05060a; --ink: #dfe3ea; --soft: #b9c1d0; --dim: #9aa6ba; --gold: #e3cf9a;
   --hair: rgba(227, 207, 154, 0.14); --line: rgba(227, 207, 154, 0.35);
   --display: "Cormorant Garamond", Georgia, serif; --text: "Golos Text", system-ui, sans-serif;
+  --num: "Prata", "Cormorant Garamond", Georgia, serif;
   --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
 }
 * { box-sizing: border-box; }
@@ -11,7 +12,10 @@
 html { scroll-behavior: smooth; scrollbar-color: rgba(227, 207, 154, 0.4) #05060a; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: #05060a; }
 ::-webkit-scrollbar-thumb { background: rgba(227, 207, 154, 0.35); border-radius: 8px; }
-body { margin: 0; color: var(--ink); font: 400 16px/1.7 var(--text); -webkit-font-smoothing: antialiased; background: var(--bg); font-variant-numeric: lining-nums; }
+body { margin: 0; color: var(--ink); font: 400 16px/1.7 var(--text); -webkit-font-smoothing: antialiased; background: var(--bg); }
+/* figures that stand on the line and are all of one height. Said here for every element, because
+   the font shorthand puts the old-style figures back wherever it is used */
+*, *::before, *::after { font-variant-numeric: lining-nums !important; }
 /* grain over everything, and darkness at the edges */
 body::before { content: ''; position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
 body::after { content: ''; position: fixed; inset: 0; z-index: 8; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.6)); }
@@ -107,10 +111,11 @@ body.filming #home, body.filming .sky, body.filming::before, body.filming::after
 .mx .nd { cursor: pointer; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.6s var(--ease) both; animation-delay: calc(var(--d, 0s) + var(--lag, 0s)); }
 .mx .nd .disc { stroke: #ecd698; stroke-width: 1.8; transition: fill 0.5s, stroke 0.5s; }
 .mx .nd .o2 { fill: none; stroke: var(--gold); stroke-width: 0.8; stroke-opacity: 0.5; transition: stroke-opacity 0.5s; }
-.mx .nd text { fill: #f8eed2; font: 500 34px/1 var(--display); text-anchor: middle; dominant-baseline: central; transition: fill 0.5s; }
-.mx .nd.s text { font-size: 23px; fill: #dde2ee; } .mx .nd.s .disc { stroke-width: 1.1; stroke-opacity: 0.8; }
-.mx .nd.xs text { font-size: 18px; fill: #dde2ee; } .mx .nd.xs .disc { stroke-width: 1; stroke-opacity: 0.6; }
-.mx .nd.c text { font-size: 60px; fill: #fdf1cc; } .mx .nd.c .disc { stroke-width: 2.4; }
+/* the numbers in the seats: the code sets each one by its ink in the middle of its seat (seatNumbers) */
+.mx .nd text { fill: #f8eed2; font: 400 26.5px/1 var(--num); text-anchor: middle; transition: fill 0.5s; }
+.mx .nd.s text { font-size: 18px; fill: #dde2ee; } .mx .nd.s .disc { stroke-width: 1.1; stroke-opacity: 0.8; }
+.mx .nd.xs text { font-size: 14px; fill: #dde2ee; } .mx .nd.xs .disc { stroke-width: 1; stroke-opacity: 0.6; }
+.mx .nd.c text { font-size: 46.5px; fill: #fdf1cc; } .mx .nd.c .disc { stroke-width: 2.4; }
 .mx .nd:hover .disc, .mx .nd.on .disc { fill: #efdca6; stroke: #fff6dc; }
 .mx .nd:hover .o2, .mx .nd.on .o2 { stroke-opacity: 1; }
 .mx .nd:hover text, .mx .nd.on text { fill: #1a1408; }

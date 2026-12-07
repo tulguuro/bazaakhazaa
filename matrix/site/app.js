@@ -774,6 +774,29 @@ function drawMatrix(svg, m, { still = false } = {}) {
   const burst = `<g class="glint" style="--d:3.4s">${RING.map((key, i) => ray(ANGLE[key], 40, i % 2 ? 100 : 150, 3.4)).join('')}</g>`;
   h += node('centre', m?.points.centre, 62, 'c', 3.4, 11, burst);
   svg.innerHTML = h;
+  seatNumbers(svg);
+}
+// A number stands in the middle of its seat by its ink. A font's own line and its side bearings
+// put a number a little off the middle, and each number differently, so every one is measured
+// and moved. Done again when the number font arrives, since the stand-in font measures otherwise.
+const inkPen = document.createElement('canvas').getContext('2d');
+function seatNumbers(svg) {
+  const texts = [...svg.querySelectorAll('.nd text')].filter((t) => t.textContent);
+  if (!texts.length) return;
+  const style = getComputedStyle(texts[0]);
+  inkPen.font = `${style.fontWeight} 200px ${style.fontFamily}`;
+  inkPen.textAlign = 'center'; inkPen.textBaseline = 'alphabetic';
+  for (const t of texts) {
+    const ink = inkPen.measureText(t.textContent);
+    t.setAttribute('dx', `${((ink.actualBoundingBoxLeft - ink.actualBoundingBoxRight) / 400).toFixed(4)}em`);
+    t.setAttribute('dy', `${((ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 400).toFixed(4)}em`);
+  }
+}
+const reseat = () => { for (const svg of document.querySelectorAll('svg.mx')) seatNumbers(svg); };
+if (document.fonts) {
+  document.fonts.load('400 20px Prata', '0123456789').then(reseat, () => {});
+  document.fonts.ready.then(reseat);
+  document.fonts.addEventListener?.('loadingdone', reseat);
 }
 function light(svg, seats) {
   const on = new Set(seats ?? []);
