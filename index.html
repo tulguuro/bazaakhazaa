@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Golos+Text:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="matrix/site/app.css?v=211">
+<link rel="stylesheet" href="matrix/site/app.css?v=214">
 </head>
 <body data-view="home">
 <div class="sky" aria-hidden="true"></div>
@@ -125,6 +125,7 @@
 
 <!-- the matrix draws itself; what has been worked out is told line by line -->
 <section id="reveal" class="stage reveal" hidden aria-live="polite">
+  <canvas id="dust" class="reveal__dust" aria-hidden="true"></canvas>
   <div class="reveal__in">
     <svg id="mx-reveal" class="mx" viewBox="-470 -470 940 940"></svg>
     <div class="calc"><p id="calc-title" class="tag"></p><ul id="calc-list" class="calc__list"></ul></div>
@@ -166,6 +167,6 @@
   </div>
 </div>
 
-<script type="module" src="matrix/site/app.js?v=211"></script>
+<script type="module" src="matrix/site/app.js?v=214"></script>
 </body>
 </html>

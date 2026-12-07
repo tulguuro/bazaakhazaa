@@ -15,9 +15,10 @@ body { margin: 0; color: var(--ink); font: 400 16px/1.7 var(--text); -webkit-fon
 /* grain over everything, and darkness at the edges */
 body::before { content: ''; position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
 body::after { content: ''; position: fixed; inset: 0; z-index: 8; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.6)); }
-/* the night sky stands behind the forms and the matrix being drawn */
-.sky { position: fixed; inset: -4%; z-index: -1; background: url(../../assets/sky_4k.jpg) 50% 40% / cover; opacity: 0; transition: opacity 1.6s ease; animation: drift 60s ease-in-out infinite alternate; }
-body[data-view="formv"] .sky, body[data-view="pairv"] .sky, body[data-view="reveal"] .sky { opacity: 0.3; }
+/* the film's ring of stars stands behind the forms and the matrix being drawn: the matrix in its dark middle */
+.sky { position: fixed; inset: 0; z-index: -1; background: url(../../assets/star-ring.jpg) 50% 42% / cover; opacity: 0; transition: opacity 1.6s ease; }
+body[data-view="formv"] .sky, body[data-view="pairv"] .sky { opacity: 0.45; }
+body[data-view="reveal"] .sky { opacity: 0.9; }
 .tag { margin: 0; font: 500 11px/1 var(--text); letter-spacing: 0.42em; text-transform: uppercase; color: var(--gold); opacity: 0.85; }
 .rv { opacity: 0; transform: translateY(26px); filter: blur(6px); transition: opacity 1.4s var(--ease), transform 1.4s var(--ease), filter 1.4s var(--ease); transition-delay: var(--rd, 0s); }
 .rv.in { opacity: 1; transform: none; filter: none; }
@@ -66,7 +67,7 @@ body.filming .sound { margin-left: auto; }
 
 /* hero: the whole night sky; the matrix rises from below, half of it still under the edge */
 .hero { position: relative; height: 100dvh; min-height: 640px; overflow: hidden; display: grid; justify-items: center; align-content: start; text-align: center; }
-.hero::before { content: ''; position: absolute; inset: -4%; background: url(../../assets/sky_4k.jpg) 50% 40% / cover; opacity: 0.55; animation: drift 60s ease-in-out infinite alternate; }
+.hero::before { content: ''; position: absolute; inset: -4%; background: url(../../assets/star-ring.jpg) 50% 30% / cover; opacity: 0.8; animation: drift 60s ease-in-out infinite alternate; }
 .hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 100%, rgba(5, 6, 10, 0), rgba(5, 6, 10, 0.25) 60%), linear-gradient(rgba(5, 6, 10, 0.8), rgba(5, 6, 10, 0.2) 40%, rgba(5, 6, 10, 0.55) 80%, #05060a); }
 .hero__t { position: relative; z-index: 2; padding: clamp(96px, 14vh, 150px) 20px 0; }
 .hero h1 { margin-top: 26px; font-size: clamp(44px, 6.6vw, 96px); line-height: 0.98; font-weight: 400; }
@@ -79,29 +80,58 @@ body.filming .sound { margin-left: auto; }
 @keyframes drift { to { transform: scale(1.08) translateY(-1.5%); } }
 @keyframes turn { to { transform: rotate(360deg); } }
 
-/* the matrix, drawn in SVG */
+/* the matrix: a chart of light that stands in the film's ring of stars. Its light is a
+   wider, fainter stroke under a line, never a blur. */
 .mx { width: 100%; height: auto; display: block; overflow: visible; }
-.mx .ln { fill: none; stroke: var(--gold); stroke-width: 1.3; stroke-linecap: round; opacity: 0.85; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.5s var(--ease) both; animation-delay: var(--d, 0s); }
-.mx .ln.thin { stroke-width: 1; opacity: 0.4; }
-.mx .rim2 { fill: none; stroke: var(--gold); stroke-width: 1; opacity: 0; animation: fade 1.2s ease both 0.3s; }
-.mx .tick { fill: var(--gold); opacity: 0; animation: fade 0.5s ease both; animation-delay: var(--d, 0s); }
-.mx .nd { cursor: pointer; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.6s var(--ease) both; animation-delay: var(--d, 0s); }
-.mx .nd circle { fill: #06070c; stroke: var(--gold); stroke-width: 1.6; transition: fill 0.5s, stroke-width 0.3s; }
-.mx .nd text { fill: var(--ink); font: 500 34px/1 var(--display); text-anchor: middle; dominant-baseline: central; transition: fill 0.5s; }
-.mx .nd.s text { font-size: 23px; } .mx .nd.s circle { stroke-width: 1; stroke-opacity: 0.7; }
-.mx .nd.xs text { font-size: 18px; } .mx .nd.xs circle { stroke-width: 1; stroke-opacity: 0.5; }
-.mx .nd.c text { font-size: 60px; } .mx .nd.c circle { stroke-width: 2.2; }
-.mx .nd:hover circle, .mx .nd.on circle { fill: var(--gold); }
+.mx .aura { opacity: 0; animation: fade 2s ease both; animation-delay: calc(1.6s + var(--lag, 0s)); }
+.mx .core { opacity: 0; --o: 0.6; animation: fade 1.6s ease both; animation-delay: calc(3.2s + var(--lag, 0s)); }
+.mx .hl { fill: none; stroke: var(--gold); stroke-width: 0.7; opacity: 0; --o: 0.22; animation: fade 2s ease both; animation-delay: calc(1.8s + var(--lag, 0s)); }
+.mx .hl.dots { stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 0.1 9; --o: 0.45; }
+.mx .dust g { animation: gather 2.4s var(--ease) both; animation-delay: var(--d, 0s); }
+.mx .dust circle { fill: #f8e9bd; }
+.mx .gl { opacity: 0; animation: fade 1.8s ease both; animation-delay: calc(1.6s + var(--lag, 0s)); }
+.mx .gl * { fill: none; stroke: #f3d98f; stroke-linejoin: round; }
+.mx .gl .w1 { stroke-width: 12; opacity: 0.06; } .mx .gl .w2 { stroke-width: 6; opacity: 0.13; }
+.mx .ln { fill: none; stroke: #f1dda6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.5s var(--ease) both; animation-delay: calc(var(--d, 0s) + var(--lag, 0s)); }
+.mx .ln.rim { stroke-width: 2.6; }
+.mx .ln.sq { stroke-width: 1.6; opacity: 0.95; }
+.mx .ln.thin { stroke-width: 0.9; opacity: 0.5; }
+.mx .rim2 { fill: none; stroke: var(--gold); stroke-width: 0.9; opacity: 0; --o: 0.5; animation: fade 1.2s ease both; animation-delay: calc(0.9s + var(--lag, 0s)); }
+.mx .tick { fill: #fbeecb; opacity: 0; animation: fade 0.5s ease both; animation-delay: calc(var(--d, 0s) + var(--lag, 0s)); }
+.mx .rstar { opacity: 0; --o: 0.95; animation: fade 1s ease both; animation-delay: calc(2.5s + var(--lag, 0s)); }
+.mx .rstar circle { fill: #fff6dc; }
+.mx .glint { opacity: 0; --o: 0.95; pointer-events: none; animation: fade 1.2s ease both; animation-delay: calc(var(--d, 2.8s) + var(--lag, 0s)); }
+.mx .nd { cursor: pointer; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.6s var(--ease) both; animation-delay: calc(var(--d, 0s) + var(--lag, 0s)); }
+.mx .nd .disc { stroke: #ecd698; stroke-width: 1.8; transition: fill 0.5s, stroke 0.5s; }
+.mx .nd .o2 { fill: none; stroke: var(--gold); stroke-width: 0.8; stroke-opacity: 0.5; transition: stroke-opacity 0.5s; }
+.mx .nd text { fill: #f8eed2; font: 500 34px/1 var(--display); text-anchor: middle; dominant-baseline: central; transition: fill 0.5s; }
+.mx .nd.s text { font-size: 23px; fill: #dde2ee; } .mx .nd.s .disc { stroke-width: 1.1; stroke-opacity: 0.8; }
+.mx .nd.xs text { font-size: 18px; fill: #dde2ee; } .mx .nd.xs .disc { stroke-width: 1; stroke-opacity: 0.6; }
+.mx .nd.c text { font-size: 60px; fill: #fdf1cc; } .mx .nd.c .disc { stroke-width: 2.4; }
+.mx .nd:hover .disc, .mx .nd.on .disc { fill: #efdca6; stroke: #fff6dc; }
+.mx .nd:hover .o2, .mx .nd.on .o2 { stroke-opacity: 1; }
 .mx .nd:hover text, .mx .nd.on text { fill: #1a1408; }
 .mx .halo { fill: none; stroke: var(--gold); stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .mx .nd.on + .halo { animation: halo 2.4s ease-out infinite; }
-.mx .glow { opacity: 0; animation: fade 1.6s ease both 2.2s; }
-.mx.still .ln, .mx.still .rim2, .mx.still .tick, .mx.still .nd, .mx.still .glow { animation: none; }
-.mx.still .ln { stroke-dashoffset: 0; } .mx.still .nd { opacity: 1; } .mx.still .rim2, .mx.still .tick, .mx.still .glow { opacity: var(--o, 1); }
+.mx .beam { opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.mx .beam.on { opacity: 1; }
+.mx .beam path { fill: none; stroke-linecap: round; }
+.mx .beam .w1 { stroke: #ffe6a0; stroke-width: 15; opacity: 0.09; } .mx .beam .w2 { stroke: #ffe6a0; stroke-width: 7; opacity: 0.2; }
+.mx .beam .bl { stroke: #fff5d6; stroke-width: 1.9; }
+.mx .beam .run { stroke: #fff; stroke-width: 3.4; stroke-dasharray: 0.07 1; stroke-dashoffset: 1.07; }
+.mx .beam .sp { fill: #fff3cf; }
+.mx .beam.on .run { animation: run 2.8s linear infinite; }
+.mx .beam.on .sp { animation: tw 2.4s ease-in-out infinite; animation-delay: var(--t, 0s); }
+.mx.still .ln, .mx.still .rim2, .mx.still .tick, .mx.still .nd, .mx.still .aura, .mx.still .core, .mx.still .hl, .mx.still .gl, .mx.still .dust g, .mx.still .rstar, .mx.still .glint { animation: none; }
+.mx.still .ln { stroke-dashoffset: 0; } .mx.still .nd { opacity: 1; }
+.mx.still .rim2, .mx.still .tick, .mx.still .aura, .mx.still .core, .mx.still .hl, .mx.still .gl, .mx.still .rstar, .mx.still .glint { opacity: var(--o, 1); }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fade { to { opacity: var(--o, 1); } }
 @keyframes pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 @keyframes halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes gather { from { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(var(--size, 1)); } to { opacity: 1; transform: none; } }
+@keyframes tw { 50% { opacity: 0.15; } }
+@keyframes run { from { stroke-dashoffset: 1.07; } to { stroke-dashoffset: 0; } }
 
 /* the border of the Noyon Uul carpet, as a hairline */
 .band { height: 16px; width: min(520px, 70%); margin: 0 auto; opacity: 0.4; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='16'%3E%3Cg fill='none' stroke='%23e3cf9a'%3E%3Cpath d='M0 .5h84M0 15.5h84M.5 0v16M28.5 0v16M56.5 0v16'/%3E%3Cpath d='M10.500 4.500h8v7h-8z'/%3E%3Cpath d='M40.500 3.500h4v2.500h2.500v4h-2.500v2.500h-4v-2.500h-2.500v-4h2.500z'/%3E%3Cpath d='M75.500 3.500h-11v9h7v-5h-3.500v2'/%3E%3C/g%3E%3C/svg%3E") center / 84px 16px repeat-x;
@@ -161,9 +191,12 @@ body.filming .sound { margin-left: auto; }
 .ask-form .btn { width: 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); filter: blur(6px); } }
 
-.reveal { cursor: pointer; text-align: center; }
-.reveal__in { width: min(560px, 92vw); }
-.reveal .mx { width: min(520px, 86vw, 58vh); margin: 0 auto; }
+.reveal { position: relative; overflow: hidden; cursor: pointer; text-align: center; }
+/* the dust the matrix is born from is painted under the chart; the chart's lines wait for it */
+.reveal__dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reveal__in { position: relative; width: min(560px, 92vw); }
+.reveal .mx { --lag: 1s; width: min(520px, 86vw, 58vh); margin: 0 auto; }
+.reveal .mx .dust { display: none; }
 .calc { margin-top: 44px; }
 .calc__list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; font: 400 22px/1.3 var(--display); color: var(--ink); }
 .calc__list li { animation: rise 1s var(--ease) both; animation-delay: var(--at, 0s); }
@@ -172,7 +205,7 @@ body.filming .sound { margin-left: auto; }
 .readv { padding: 130px 0 160px; }
 .read { display: grid; grid-template-columns: minmax(260px, 400px) minmax(0, 576px); gap: clamp(30px, 6vw, 80px); justify-content: center; align-items: start; }
 .read__mx { position: sticky; top: 110px; }
-.read__mx::before { content: ''; position: absolute; inset: -30%; z-index: -1; background: radial-gradient(closest-side, rgba(132, 168, 235, 0.13), transparent); pointer-events: none; }
+.read__mx::before { content: ''; position: absolute; inset: -22% -30%; z-index: -1; background: url(../../assets/star-ring.jpg) 50% 50% / cover; opacity: 0.75; -webkit-mask: radial-gradient(closest-side, #000 50%, transparent); mask: radial-gradient(closest-side, #000 50%, transparent); pointer-events: none; }
 .read__where { margin-top: 22px; text-align: center; font: 500 11px/1.6 var(--text); letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); min-height: 40px; }
 .read__where b { color: var(--gold); font: 500 22px/1 var(--display); letter-spacing: 0.04em; margin-right: 10px; }
 .eyebrow { font: 500 11px/1.4 var(--text); letter-spacing: 0.42em; text-transform: uppercase; color: var(--dim); margin-bottom: 18px; } .eyebrow b { color: var(--gold); font-weight: 500; }
@@ -340,9 +373,9 @@ ul.pack__topics { flex: 1; list-style: none; margin: 24px 0 0; padding: 0; }
   .date { gap: 14px; } .date input { font-size: 32px; }
   .readv { padding: 0 0 130px; }
   .read { grid-template-columns: 1fr; gap: 26px; }
-  .read__mx { top: 0; z-index: 6; margin: 0 -20px; padding: 56px 0 8px; background: rgba(5, 6, 10, 0.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--hair); }
+  .read__mx { top: 0; z-index: 6; margin: 0 -20px; padding: 56px 0 8px; background: linear-gradient(rgba(7, 6, 15, 0.3), rgba(7, 6, 15, 0.6) 72%, #05060a), #07060f url(../../assets/star-ring.jpg) 50% 46% / cover; box-shadow: 0 18px 22px -6px #05060a; }
   .read__mx::before { display: none; }
-  .read__mx .mx { width: min(190px, 50%); margin: 0 auto; }
+  .read__mx .mx { width: min(236px, 62%); margin: 0 auto; }
   .read__where { margin-top: 2px; min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 16px; font-size: 10px; letter-spacing: 0.2em; }
   .read__where b { font-size: 17px; }
   .part { scroll-margin-top: 300px; }

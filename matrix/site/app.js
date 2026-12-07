@@ -658,42 +658,265 @@ for (const key of AROUND) {
   SEAT['loveMoney.love'] = along(0.25); SEAT['loveMoney.mid'] = along(0.5); SEAT['loveMoney.money'] = along(0.75);
 }
 let drawn = 0;
+const RING = Object.keys(ANGLE).sort((a, b) => ANGLE[a] - ANGLE[b]);
+// the same dust on every visit: a counter that gives the same numbers each time
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// The matrix is a chart of light standing in the film's ring of stars: gold lines in three
+// weights, a rayed star where a line meets the rim, ringed seats, star dust that lies
+// unevenly along the lines and gathers before the lines are drawn, and a light that runs
+// from the heart to the place being read. Light is a wider, fainter stroke under a line,
+// never a blur, so a phone repaints it cheaply.
 // `m` gives the numbers; without it the seats stand empty. `still` leaves out the drawing-in.
 function drawMatrix(svg, m, { still = false } = {}) {
   drawn += 1;
   svg.classList.toggle('still', still);
+  svg.setAttribute('viewBox', '-500 -500 1000 1000');
+  const id = `m${drawn}`;
+  const rnd = seeded(20261208);
+  const bell = () => rnd() + rnd() + rnd() + rnd() - 2;
   const pt = (key) => SEAT[key].map(f1).join(' ');
-  let h = `<defs><radialGradient id="mxg${drawn}"><stop offset="0" stop-color="#e3cf9a" stop-opacity=".5"/><stop offset="1" stop-color="#e3cf9a" stop-opacity="0"/></radialGradient></defs>`;
-  h += `<circle class="glow" r="150" fill="url(#mxg${drawn})" style="--o:.55"/>`;
-  h += `<circle class="ln" r="${R}" pathLength="1" transform="rotate(180)"/><circle class="rim2" r="${R + 22}" style="--o:.25"/>`;
-  const poly = (keys, d) => `<path class="ln" pathLength="1" style="--d:${d}s" d="M${keys.map(pt).join('L')}Z"/>`;
-  h += poly(['left', 'top', 'right', 'bottom'], 0.5) + poly(['tl', 'tr', 'br', 'bl'], 0.9);
+  // a ray of light: bright at its foot, gone at its tip
+  const ray = (deg, from, len, w) => `<path d="M${from} ${-w}L${from + len} 0L${from} ${w}Z" fill="url(#${id}ray)" transform="rotate(${f1(deg)})"/>`;
+  let h = `<defs>
+    <radialGradient id="${id}aura"><stop offset=".7" stop-color="#f0d48c" stop-opacity="0"/><stop offset=".851" stop-color="#f0d48c" stop-opacity=".3"/><stop offset=".97" stop-color="#f0d48c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}core"><stop offset="0" stop-color="#fff6dc" stop-opacity=".9"/><stop offset=".25" stop-color="#f1d892" stop-opacity=".42"/><stop offset="1" stop-color="#e3cf9a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}orb"><stop offset="0" stop-color="#211d44"/><stop offset="1" stop-color="#08070f"/></radialGradient>
+    <linearGradient id="${id}ray" x1="0" x2="1"><stop offset="0" stop-color="#fff3cf"/><stop offset="1" stop-color="#e3cf9a" stop-opacity="0"/></linearGradient>
+  </defs>`;
+  h += `<circle class="aura" r="470" fill="url(#${id}aura)"/><circle class="core" r="230" fill="url(#${id}core)"/>`;
+
+  // the fine geometry behind: the star of eight, and the rings the inner seats stand on
+  const star = RING.map((key, i) => `M${pt(key)}L${pt(RING[(i + 3) % 8])}`).join('');
+  h += `<path class="hl" d="${star}"/><circle class="hl dots" r="${f1(R * 0.77)}"/><circle class="hl" r="${f1(R * 0.58)}"/><circle class="hl" r="96"/>`;
+
+  // star dust, thick in places and thin in others: along the rim, along the lines, a little
+  // inside. It comes in three drifts that turn and close in, and the lines are drawn over it.
+  const drifts = ['', '', ''];
+  let dots = 0;
+  const dot = (x, y, big = 1) => {
+    const u = rnd();
+    drifts[dots % 3] += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${(0.5 + 1.5 * u * u * u * big).toFixed(2)}" opacity="${(0.25 + 0.7 * rnd()).toFixed(2)}"/>`;
+    dots += 1;
+  };
+  for (let i = 0; i < 900; i += 1) {
+    const a = rnd() * Math.PI * 2;
+    const thick = 0.18 + 0.82 * (Math.sin(3 * a + 1.3) * 0.5 + 0.5) * (Math.sin(5 * a + 0.4) * 0.5 + 0.5);
+    if (rnd() > thick) continue;
+    const r = R + bell() * 18;
+    dot(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const strewn = (a, b, count, wide) => {
+    const [x1, y1] = SEAT[a]; const [x2, y2] = SEAT[b];
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    for (let i = 0; i < count; i += 1) {
+      const t = rnd(); const off = bell() * wide;
+      dot(x1 + (x2 - x1) * t - ((y2 - y1) / len) * off, y1 + (y2 - y1) * t + ((x2 - x1) / len) * off);
+    }
+  };
+  RING.forEach((key, i) => { strewn(key, RING[(i + 2) % 8], 30, 7); strewn('centre', key, 18, 5); });
+  for (let i = 0; i < 60; i += 1) { const a = rnd() * Math.PI * 2; const r = Math.sqrt(rnd()) * 385; dot(Math.cos(a) * r, Math.sin(a) * r, 0.4); }
+  h += `<g class="dust"><g style="--turn:-16deg;--size:1.24;--d:.1s">${drifts[0]}</g><g style="--turn:12deg;--size:.82;--d:.35s">${drifts[1]}</g><g style="--turn:-7deg;--size:1.12;--d:.6s">${drifts[2]}</g></g>`;
+
+  // the lines themselves: light under each, then the line
+  const square = (keys) => `M${keys.map(pt).join('L')}Z`;
+  const sq1 = square(['left', 'top', 'right', 'bottom']); const sq2 = square(CORNERS);
+  h += `<g class="gl">${['w1', 'w2'].map((w) => `<circle class="${w}" r="${R}"/><path class="${w}" d="${sq1}"/><path class="${w}" d="${sq2}"/>`).join('')}</g>`;
+  h += `<circle class="ln rim" r="${R}" pathLength="1" transform="rotate(180)" style="--d:.6s"/><circle class="rim2" r="452"/>`;
+  h += `<path class="ln sq" pathLength="1" style="--d:1s" d="${sq1}"/><path class="ln sq" pathLength="1" style="--d:1.3s" d="${sq2}"/>`;
   [['left', 'right'], ['top', 'bottom'], ['tl', 'br'], ['tr', 'bl']].forEach(([a, b], i) => {
-    h += `<path class="ln thin" pathLength="1" style="--d:${1.3 + i * 0.12}s" d="M${pt(a)}L${pt(b)}"/>`;
+    h += `<path class="ln thin" pathLength="1" style="--d:${1.7 + i * 0.12}s" d="M${pt(a)}L${pt(b)}"/>`;
   });
-  h += `<path class="ln thin" pathLength="1" style="--d:1.8s" d="M${pt('bottom.inner')}L${pt('right.inner')}"/>`;
-  // the years between two seats: seven marks on the rim
-  AROUND.forEach((key, i) => {
+  h += `<path class="ln thin" pathLength="1" style="--d:2.2s" d="M${pt('bottom.inner')}L${pt('right.inner')}"/>`;
+
+  // the years between two seats: seven beads on the rim; a small star halfway on the outer ring
+  RING.forEach((key, i) => {
     for (let j = 1; j <= 7; j += 1) {
       const [x, y] = polar(ANGLE[key] + (j * 45) / 8, R);
-      h += `<circle class="tick" cx="${f1(x)}" cy="${f1(y)}" r="${j === 4 ? 4 : 2.2}" style="--d:${(1.6 + (i * 8 + j) * 0.012).toFixed(2)}s;--o:.7"/>`;
+      h += `<circle class="tick" cx="${f1(x)}" cy="${f1(y)}" r="${j === 4 ? 4 : 2.2}" style="--d:${(2 + (i * 8 + j) * 0.012).toFixed(2)}s;--o:.85"/>`;
     }
+    const a = ANGLE[key] + 22.5;
+    h += `<g class="rstar" transform="translate(${polar(a, 452).map(f1).join(' ')}) rotate(${a})">${[0, 90, 180, 270].map((d) => ray(d, 0, 13, 1.2)).join('')}${[45, 135, 225, 315].map((d) => ray(d, 0, 7, 1)).join('')}<circle r="1.6"/></g>`;
   });
-  const node = (key, n, r, cls, d) => `<g transform="translate(${pt(key)})"><g class="nd ${cls}" data-k="${key}" style="--d:${d.toFixed(2)}s"><circle r="${r}"/><text>${n ?? ''}</text></g><circle class="halo" r="${r}"/></g>`;
-  AROUND.forEach((key, i) => {
-    const line = m?.lines[key]; const d = 1.9 + i * 0.11;
+
+  // the light that runs from the heart to the place being read
+  const beam = (name, a, b) => {
+    const [x1, y1] = SEAT[a]; const [x2, y2] = SEAT[b];
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const d = `M${pt(a)}L${pt(b)}`;
+    let sparks = '';
+    for (let i = 0; i < 16; i += 1) {
+      const t = 0.12 + rnd() * 0.84; const off = bell() * 13;
+      sparks += `<circle class="sp" cx="${f1(x1 + (x2 - x1) * t - ((y2 - y1) / len) * off)}" cy="${f1(y1 + (y2 - y1) * t + ((x2 - x1) / len) * off)}" r="${(0.9 + rnd() * 1.6).toFixed(2)}" style="--t:${(rnd() * 2.4).toFixed(2)}s"/>`;
+    }
+    return `<g class="beam" data-b="${name}"><path class="w1" d="${d}"/><path class="w2" d="${d}"/><path class="bl" d="${d}"/><path class="run" pathLength="1" d="${d}"/>${sparks}</g>`;
+  };
+  for (const key of RING) h += beam(key, 'centre', key);
+  h += beam('loveMoney', 'bottom.inner', 'right.inner');
+
+  // the seats: a ringed orb each; the eight on the rim carry a rayed star, the heart a great one
+  const node = (key, n, r, cls, d, ring = 0, under = '') => `<g transform="translate(${pt(key)})">${under}<g class="nd ${cls}" data-k="${key}" style="--d:${d.toFixed(2)}s">${ring ? `<circle class="o2" r="${r + ring}"/>` : ''}<circle class="disc" r="${r}" fill="url(#${id}orb)"/><text>${n ?? ''}</text></g><circle class="halo" r="${r}"/></g>`;
+  RING.forEach((key, i) => {
+    const line = m?.lines[key]; const d = 2.3 + i * 0.11;
     h += node(`${key}.inner`, line?.inner, 22, 's', d + 0.5);
     h += node(`${key}.mid`, line?.mid, 24, 's', d + 0.35);
-    h += node(key, m?.points[key], 38, '', d);
+    const glint = `<g class="glint" style="--d:${(d + 0.3).toFixed(2)}s" transform="rotate(${ANGLE[key]})">${ray(0, 30, 54, 1.7)}${ray(180, 30, 32, 1.3)}${ray(90, 30, 46, 1.5)}${ray(270, 30, 46, 1.5)}</g>`;
+    h += node(key, m?.points[key], 38, '', d, 7, glint);
   });
-  for (const part of ['love', 'mid', 'money']) h += node(`loveMoney.${part}`, m?.loveMoney[part], 17, 'xs', 3.1);
-  h += node('centre', m?.points.centre, 62, 'c', 3.0);
+  for (const part of ['love', 'mid', 'money']) h += node(`loveMoney.${part}`, m?.loveMoney[part], 17, 'xs', 3.5);
+  const burst = `<g class="glint" style="--d:3.4s">${RING.map((key, i) => ray(ANGLE[key], 40, i % 2 ? 100 : 150, 3.4)).join('')}</g>`;
+  h += node('centre', m?.points.centre, 62, 'c', 3.4, 11, burst);
   svg.innerHTML = h;
 }
 function light(svg, seats) {
   const on = new Set(seats ?? []);
   for (const el of svg.querySelectorAll('.nd')) el.classList.toggle('on', on.has(el.dataset.k));
+  // a beam runs from the heart along the line of each place that is being read
+  const lines = new Set([...on].map((key) => key.split('.')[0]));
+  for (const el of svg.querySelectorAll('.beam')) el.classList.toggle('on', lines.has(el.dataset.b));
 }
+
+// ── the birth of the matrix. Every point of light is in the sky from the first frame, as a
+// star; each drifts in a slow spiral to its own place on the chart and comes into focus
+// there: none appears and none is lost. A point far out of focus is a wide, faint disc, a
+// point in focus is small and sharp, and a point in flight draws a short streak. It is
+// painted on a canvas under the chart for the few seconds it lasts; then the last frame
+// stays and nothing keeps running.
+const BIRTH_T = 3.4;
+let born = 0;
+let dustAt = null;
+let dustHome = false;
+function sprite(size, paint) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  paint(c.getContext('2d'));
+  return c;
+}
+const SPARK = sprite(24, (g) => {
+  const glow = g.createRadialGradient(12, 12, 0, 12, 12, 12);
+  glow.addColorStop(0, 'rgba(255, 247, 224, 1)'); glow.addColorStop(0.3, 'rgba(247, 224, 164, 0.8)'); glow.addColorStop(1, 'rgba(227, 207, 154, 0)');
+  g.fillStyle = glow; g.fillRect(0, 0, 24, 24);
+});
+const BOKEH = sprite(32, (g) => {
+  g.fillStyle = 'rgba(246, 226, 172, 0.85)'; g.beginPath(); g.arc(16, 16, 14.5, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255, 244, 214, 1)'; g.lineWidth = 1; g.stroke();
+});
+function birth(canvas, svg, from = 0) {
+  born += 1;
+  const run = born;
+  dustHome = false;
+  const ctx = canvas.getContext('2d');
+  const rnd = seeded(19900412);
+  const bell = () => rnd() + rnd() + rnd() + rnd() - 2;
+  const count = innerWidth < 700 ? 1500 : 2600;
+  // where each point comes to rest, in the chart's own units, and the wave it sets out in:
+  // the rim first, then the squares, the axes, the seats, and the heart last
+  const rest = [];
+  const along = (a, b, n, wide, wave) => {
+    const [x1, y1] = SEAT[a]; const [x2, y2] = SEAT[b];
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    for (let i = 0; i < n; i += 1) {
+      const t = rnd(); const off = bell() * wide;
+      rest.push([x1 + (x2 - x1) * t - ((y2 - y1) / len) * off, y1 + (y2 - y1) * t + ((x2 - x1) / len) * off, wave]);
+    }
+  };
+  const around = (key, r, n, wide, wave) => {
+    const [x, y] = SEAT[key];
+    for (let i = 0; i < n; i += 1) {
+      const a = rnd() * Math.PI * 2; const d = r + bell() * wide;
+      rest.push([x + Math.cos(a) * d, y + Math.sin(a) * d, wave]);
+    }
+  };
+  around('centre', R, Math.round(count * 0.22), 2.6, 0);
+  around('centre', R, Math.round(count * 0.05), 16, 0);
+  RING.forEach((key, i) => along(key, RING[(i + 2) % 8], Math.round(count * 0.026), 2.2, 1));
+  for (const key of RING) along('centre', key, Math.round(count * 0.0125), 1.8, 2);
+  along('bottom.inner', 'right.inner', Math.round(count * 0.012), 1.6, 2);
+  for (const key of RING) {
+    around(key, 41, Math.round(count * 0.022), 1.4, 3);
+    around(`${key}.mid`, 25, Math.round(count * 0.004), 1, 3);
+    around(`${key}.inner`, 23, Math.round(count * 0.004), 1, 3);
+  }
+  around('centre', 68, Math.round(count * 0.045), 1.6, 4);
+  while (rest.length < count) { const a = rnd() * Math.PI * 2; const d = Math.sqrt(rnd()) * 385; rest.push([Math.cos(a) * d, Math.sin(a) * d, 2]); }
+
+  const n = rest.length;
+  const F = 10;
+  const P = new Float32Array(n * F);
+  rest.forEach(([x, y, wave], i) => {
+    const depth = rnd(); const o = i * F;
+    P[o] = Math.hypot(x, y);                        // radius at rest, in chart units
+    P[o + 1] = Math.atan2(y, x);                    // angle at rest
+    P[o + 2] = 0.7 + rnd() * 1.1;                   // how far it turns on the way in
+    P[o + 3] = 0.12 + rnd() * 0.88;                 // how far out it starts, as a share of the screen
+    P[o + 4] = 0.15 + wave * 0.2 + rnd() * 0.6;     // when it sets out
+    P[o + 5] = 1.3 + rnd() * 0.55;                  // how long the way takes
+    P[o + 6] = 1.1 + 6.4 * depth * depth * depth;   // size out of focus, in CSS pixels
+    P[o + 7] = 0.5 - 0.38 * depth;                  // light out of focus: the wider, the fainter
+    P[o + 8] = 0.85 + 1.05 * rnd() * rnd();         // size in focus
+    P[o + 9] = 0.42 + 0.5 * rnd();                  // light in focus
+  });
+  // what is left of a point's way at a given second: 1 in the sky, 0 at rest
+  const left = (o, t) => {
+    const p = (t - P[o + 4]) / P[o + 5];
+    if (p <= 0) return 1;
+    if (p >= 1) return 0;
+    return 1 - (p < 0.5 ? 4 * p * p * p : 1 - ((-2 * p + 2) ** 3) / 2);
+  };
+  const draw = (t) => {
+    const frame = canvas.getBoundingClientRect(); const box = svg.getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(frame.width * scale); const h = Math.round(frame.height * scale);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const cx = (box.left - frame.left + box.width / 2) * scale; const cy = (box.top - frame.top + box.height / 2) * scale;
+    const u = (box.width / 1000) * scale;
+    const far = Math.hypot(w, h) * 0.5;
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    for (let i = 0; i < n; i += 1) {
+      const o = i * F;
+      const q = left(o, t);
+      const r = P[o] * u + P[o + 3] * far * q;
+      const a = P[o + 1] - P[o + 2] * q;
+      const x = cx + Math.cos(a) * r; const y = cy + Math.sin(a) * r;
+      if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
+      if (q > 0 && q < 1) {
+        const q0 = left(o, t - 0.022);
+        const r0 = P[o] * u + P[o + 3] * far * q0; const a0 = P[o + 1] - P[o + 2] * q0;
+        const x0 = cx + Math.cos(a0) * r0; const y0 = cy + Math.sin(a0) * r0;
+        if (Math.abs(x - x0) + Math.abs(y - y0) > 2 * scale) { ctx.moveTo(x0, y0); ctx.lineTo(x, y); }
+      }
+      const size = (P[o + 8] + (P[o + 6] - P[o + 8]) * q * Math.sqrt(q)) * scale;
+      const glow = (P[o + 9] + (P[o + 7] - P[o + 9]) * q) * (q > 0 ? 0.78 + 0.22 * Math.sin(t * 2.6 + i * 1.7) : 1);
+      const wide = size >= 4 * scale ? 1 : size <= 2.4 * scale ? 0 : (size - 2.4 * scale) / (1.6 * scale);
+      if (wide < 1) { ctx.globalAlpha = glow * (1 - wide); const d = size * 2.6; ctx.drawImage(SPARK, x - d / 2, y - d / 2, d, d); }
+      if (wide > 0) { ctx.globalAlpha = glow * wide * 0.55; const d = size * 2; ctx.drawImage(BOKEH, x - d / 2, y - d / 2, d, d); }
+    }
+    ctx.globalAlpha = 0.16; ctx.strokeStyle = '#f7e0a4'; ctx.lineWidth = scale; ctx.lineCap = 'round';
+    ctx.stroke();
+    dustHome = t >= BIRTH_T;
+  };
+  dustAt = draw;
+  draw(from);
+  const t0 = performance.now() - from * 1000;
+  const step = (now) => {
+    if (run !== born) return;
+    const t = Math.min((now - t0) / 1000, BIRTH_T);
+    draw(t);
+    if (t < BIRTH_T) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+addEventListener('resize', () => { if (dustAt && dustHome) dustAt(BIRTH_T); });
 // ── the views: the home page, the two forms, the matrix being drawn, the reading
 const VIEWS = ['home', 'formv', 'pairv', 'reveal', 'read'];
 let view = 'home';
@@ -706,6 +929,8 @@ function enter(next) {
   $('lockbar').hidden = true;
   if (next === 'formv') setStep(1);
   if (next === 'home') reveal();
+  // the dust of the matrix's birth is let go with its screen
+  if (next !== 'reveal' && dustAt) { born += 1; dustAt = null; $('dust').width = 0; $('dust').height = 0; }
 }
 // things come out of the dark as they are reached
 const rv = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -767,7 +992,7 @@ for (const el of document.querySelectorAll('[data-open]')) el.addEventListener('
 for (const el of document.querySelectorAll('[data-home]')) el.addEventListener('click', (e) => { e.preventDefault(); enter('home'); });
 
 // While the matrix draws itself, what has been worked out is told line by line.
-const REVEAL_T = 5.6;
+const REVEAL_T = 7.2;
 let revealTimer = 0;
 function showReveal() {
   const lines = mode === 'couple'
@@ -782,6 +1007,7 @@ function showReveal() {
   }));
   drawMatrix($('mx-reveal'), subject());
   enter('reveal');
+  birth($('dust'), $('mx-reveal'));
   clearTimeout(revealTimer);
   revealTimer = setTimeout(openRead, REVEAL_T * 1000);
 }
@@ -1206,4 +1432,7 @@ if (query.has('demo')) {
   if (!query.has('reveal')) { clearTimeout(revealTimer); await openRead(); }
 }
 // for checking in a throttled preview: put every animation at a given second
-window.seek = (t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; });
+window.seek = (t) => {
+  document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; });
+  if (dustAt) { born += 1; dustAt(Math.min(t, BIRTH_T)); }
+};
