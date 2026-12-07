@@ -11,7 +11,7 @@ import {
   currentAge, nextAge, pairContextFile, pairName,
 } from '../report.js';
 import { TALENTS } from '../talents.js';
-import { FIGURES, PICTURES } from './figures.js';
+import { FIGURES } from './figures.js';
 import {
   COUPLE_PARTS, COUPLE_TAIL_FILES, COUPLE_ZONE_IDS, FIELDS as COUPLE_FIELDS, TAIL_FIELDS as COUPLE_TAIL_FIELDS, WHERE as COUPLE_WHERE,
 } from '../couple.js';
@@ -25,46 +25,60 @@ const textUrl = (path) => new URL(`../texts/${path}.json`, import.meta.url).href
 let person = null;      // { birth, m, n, portrait, keywords, character, gender, texts }
 const who = { father: '', name: '' };
 let current = null;     // the part of the reading that is being read
-let filling = null;     // the part whose text is being built
 let wanted = null;      // the part the reader was going to when the packages came up
 let afterPay = null;    // or what the reader was about to do (the couple's reading)
 
-// ── the journey: every stop is one place on the matrix, or two places read
-// together, with its texts. It begins with the portrait of the amin too.
-const PLACES = ['centre', 'left', 'tl', 'top', 'tr', 'right', 'br', 'bottom', 'bl',
-  'top.mid', 'top.inner', 'right.mid', 'right.inner', 'bottom.mid', 'bottom.inner',
-  'loveMoney.love', 'loveMoney.mid', 'loveMoney.money'];
+// ── the reading: every stop is one chapter (or the amin too's portrait, a link, a pair
+// of points), so a part of the document is wholly open or wholly closed. The stops
+// stand in the order of what a reader asks about, in three stages (owner, 2026-12-08):
+// the amin too is free, «Таны тайлал» is the reader themself, VIP is their lineage and
+// destiny with a meeting. A stage holds topics, a topic holds stops.
 const CORNERS = ['tl', 'tr', 'br', 'bl'];
-const SQUARE = [...CORNERS, 'tl'];
-// `seats` light up, `beam` is the path of the line of light between them
-const ROUTE = [
-  { kind: 'portrait', id: 'portrait', seats: ['centre'] },
-  ...PLACES.map((key) => ({ kind: 'place', id: key, seats: [key] })),
-  { kind: 'tail', id: 'karmic-tails', seats: ['bottom.inner', 'bottom.mid', 'bottom'], beam: ['bottom.inner', 'bottom'] },
-  { kind: 'many', id: 'sexuality', seats: ['centre', 'bottom.inner', 'bottom'], beam: ['centre', 'bottom'] },
-  { kind: 'career', id: 'career', seats: ['top', 'loveMoney.money'] },
-  { kind: 'many', id: 'parents', seats: ['left', 'left.mid', 'left.inner'], beam: ['left', 'left.inner'] },
-  { kind: 'many', id: 'children', seats: ['left', 'left.mid', 'left.inner'], beam: ['left', 'left.inner'] },
-  { kind: 'age', id: 'age-now', seats: [] },
-  { kind: 'one', id: 'family-comfort', key: 'familyCentre', seats: CORNERS, beam: SQUARE },
-  { kind: 'many', id: 'family-programmes', seats: CORNERS, beam: SQUARE },
-  { kind: 'one', id: 'destiny-personal', key: 'purposes.personal', seats: ['left', 'top', 'right', 'bottom'], beam: ['left', 'top', 'right', 'bottom', 'left'] },
-  { kind: 'one', id: 'destiny-social', key: 'purposes.social', seats: CORNERS, beam: SQUARE },
-  { kind: 'one', id: 'destiny-spiritual', key: 'purposes.spiritual', seats: AROUND },
-  { kind: 'one', id: 'destiny-planetary', key: 'purposes.planetary', seats: AROUND },
-  ...LINKS.map(([id, prop]) => ({ kind: 'link', id, prop, seats: LINK_POINTS[id] })),
-  ...POINT_PAIRS.map(([p, q]) => ({ kind: 'pair', id: `${p}+${q}`, seats: [p, q] })),
-  { kind: 'famous', id: 'famous', seats: ['centre'] },
-  { kind: 'booking', id: 'booking', seats: ['centre'] },
+const TAIL_SEATS = ['bottom.inner', 'bottom.mid', 'bottom'];
+const ALL_CHAPTERS = CHAPTERS.flatMap((part) => part.chapters);
+const chapterOf = (id) => ALL_CHAPTERS.find((c) => c.id === id);
+const partOf = (id) => CHAPTERS.find((part) => part.chapters.some((c) => c.id === id)).title;
+// the seats that light up for a number worked out from several places
+const SEATS_OF = {
+  familyCentre: CORNERS, 'purposes.personal': ['left', 'top', 'right', 'bottom'], 'purposes.social': CORNERS,
+  'purposes.spiritual': AROUND, 'purposes.planetary': AROUND,
+};
+// a chapter read from one number; a chapter that reads several places and the
+// combinations of their numbers
+const one = (id) => { const [key] = chapterOf(id).at; return { kind: 'one', id, key, seats: SEATS_OF[key] ?? [key] }; };
+const many = (id, seats) => ({ kind: 'many', id, seats });
+const PRICE = { 1: '49 999₮' };
+const STAGES = [
+  { tier: 0, name: 'Амин тоо', topics: [
+    { name: 'Амин тоо', stops: [{ kind: 'portrait', id: 'portrait', seats: ['centre'] }, { kind: 'famous', id: 'famous', seats: ['centre'] }] },
+  ] },
+  { tier: 1, name: 'Таны тайлал', sub: 'Таны өөрийн тухай: зан чанар, хайр, мөнгө, авьяас, эрүүл мэнд, амьдралын зам.', topics: [
+    { name: 'Та ямар хүн бэ', stops: ['personality', 'inner', 'core', 'comfort'].map(one) },
+    { name: 'Хайр, харилцаа', stops: [one('partner'), one('relationship-channel'), many('sexuality', ['centre', 'bottom.inner', 'bottom'])] },
+    { name: 'Мөнгө, ажил', stops: [{ kind: 'career', id: 'career', seats: ['top', 'loveMoney.money'] },
+      ...['money', 'money-start', 'money-energy', 'money-people', 'money-stone'].map(one)] },
+    { name: 'Авьяас', stops: ['talents', 'talents-mind', 'talents-social'].map(one) },
+    { name: 'Бие, эрүүл мэнд', stops: [one('body-karma')] },
+    { name: 'Амьдралын зам', stops: [one('soul-mission'), one('soul-challenge'), { kind: 'age', id: 'age-now', seats: [] }] },
+    // the couple's reading is part of the paid reading (owner, 2026-12-03): its door
+    { name: 'Хосын зурхай', stops: [{ kind: 'door', id: 'couple', seats: [] }] },
+  ] },
+  { tier: 2, name: 'VIP', sub: 'Таны удам, хувь тавилангийн тухай. Мэргэжлийн хүн таны матрицыг бүтнээр нь уншиж, биечлэн зөвлөгөө өгнө.', topics: [
+    { name: 'Эцэг, эхийн удам', stops: [...['father-karma', 'talents-father', 'mother-karma', 'talents-mother', 'spiritual-karma', 'family-comfort'].map(one),
+      many('family-programmes', CORNERS)] },
+    { name: 'Удмын үйлийн үр', stops: [{ kind: 'tail', id: 'karmic-tails', seats: TAIL_SEATS }, ...['wound', 'echo', 'key'].map(one)] },
+    { name: 'Эцэг эх, хүүхэд', stops: [many('parents', ['left', 'left.mid', 'left.inner']), many('children', ['left', 'left.mid', 'left.inner'])] },
+    // the eight outer points in the order of their ages, then the task that waits ahead
+    { name: 'Арван жилийн найман үе', stops: [...Object.keys(POINT_AGES).map((key) => ({ kind: 'decade', id: `decade-${key}`, key, seats: [key] })),
+      { kind: 'agenext', id: 'age-next', seats: [] }] },
+    { name: 'Хувь тавилангийн дөрвөн зорилго', stops: ['destiny-personal', 'destiny-social', 'destiny-spiritual', 'destiny-planetary'].map(one) },
+    { name: 'Зургаан холбоос', stops: LINKS.map(([id, prop]) => ({ kind: 'link', id, prop, seats: LINK_POINTS[id] })) },
+    { name: 'Гол цэгүүдийн хослол', stops: POINT_PAIRS.map(([p, q]) => ({ kind: 'pair', id: `${p}+${q}`, seats: [p, q] })) },
+    { name: 'VIP уулзалт', say: 'Мэргэжлийн хүнтэй уулзах цаг', stops: [{ kind: 'booking', id: 'booking', seats: ['centre'] }] },
+  ] },
 ];
-// the list of every stop, shown in the same column as a stop's text
-const CONTENTS = { kind: 'contents', id: 'contents', seats: [] };
-const GROUPS = [
-  ['Таны хөрөг', ['portrait']], ['Матрицын цэгүүд', ['place']], ['Бүлгүүд', ['tail', 'many', 'career', 'age', 'one']],
-  ['Зургаан холбоос', ['link']], ['Гол цэгүүдийн хослол', ['pair']], ['Алдартнууд', ['famous']], ['VIP уулзалт', ['booking']],
-];
-for (const stop of ROUTE) stop.group = GROUPS.find(([, kinds]) => kinds.includes(stop.kind))[0];
-// chapters that read several places and the combinations of their numbers
+// `seats` light up on the matrix while a stop is read; `need` is the stage that opens it
+const ROUTE = STAGES.flatMap((stage) => stage.topics.flatMap((topic) => topic.stops.map((stop) => Object.assign(stop, { need: stage.tier, group: topic.name }))));
 const MANY = ROUTE.filter((stop) => stop.kind === 'many').map((stop) => stop.id);
 const PLACE = {
   centre: 'Төв цэг · Амин тоо', familyCentre: 'Удмын төв',
@@ -74,15 +88,6 @@ const PLACE = {
   'bottom.mid': 'Доод дунд тоо', 'bottom.inner': 'Доод дотор тоо',
   'loveMoney.love': 'Хайрын цэг', 'loveMoney.mid': 'Хайр, мөнгөний уулзвар', 'loveMoney.money': 'Мөнгөний цэг',
 };
-const ALL_CHAPTERS = CHAPTERS.flatMap((part) => part.chapters);
-// the chapters read at one place: those that read that place alone, and for
-// the eight outer points the decade that begins there
-const chaptersAt = (key) => [
-  ...ALL_CHAPTERS.filter((c) => c.at.length === 1 && c.at[0] === key),
-  ...(key in POINT_AGES ? ALL_CHAPTERS.filter((c) => c.id === 'decades') : []),
-];
-const chapterOf = (id) => ALL_CHAPTERS.find((c) => c.id === id);
-const partOf = (id) => CHAPTERS.find((part) => part.chapters.some((c) => c.id === id)).title;
 const valueAt = (m, key) => {
   if (key in m.points) return m.points[key];
   if (key === 'familyCentre') return reduce(CORNERS.reduce((sum, corner) => sum + m.points[corner], 0));
@@ -93,14 +98,6 @@ const valueAt = (m, key) => {
 const numberName = (n) => `${n} · ${TALENTS[n].name}`;
 // a place is named by what is read there, not by its age (owner, 2026-12-05)
 const placeName = (key) => PLACE[key] ?? POINT_MEANINGS[key].word;
-// The small numbers on the lines have no name of their own («the upper middle number»
-// says only where it stands, and the little map beside it shows that): they are named
-// by what is read there.
-const UNNAMED = ['top.mid', 'top.inner', 'right.mid', 'right.inner', 'bottom.mid', 'bottom.inner', 'left.mid', 'left.inner'];
-function placeTitle(key, texts) {
-  const read = UNNAMED.includes(key) ? chaptersAt(key).map((c) => nameOf(c, texts)) : [];
-  return read.length ? read.slice(0, 2).join(' · ') : placeName(key);
-}
 // every text the journey shows: the chapters in the person's gender, the six
 // links, and the combinations (written for a pair of places, or the general one)
 const personTexts = () => (person.texts ??= loadTexts(person.gender, person.m));
@@ -110,10 +107,10 @@ const personTexts = () => (person.texts ??= loadTexts(person.gender, person.m));
 function neededKeys(m) {
   const need = new Map();
   const add = (id, key) => { if (key == null) return; if (!need.has(id)) need.set(id, new Set()); need.get(id).add(String(key)); };
-  for (const key of PLACES) for (const c of chaptersAt(key)) add(c.id, valueAt(m, key));
   for (const stop of ROUTE) {
-    if (stop.kind === 'many') for (const key of chapterOf(stop.id).at) add(stop.id, valueAt(m, key));
     if (stop.kind === 'one') add(stop.id, valueAt(m, stop.key));
+    if (stop.kind === 'decade') add('decades', valueAt(m, stop.key));
+    if (stop.kind === 'many') for (const key of chapterOf(stop.id).at) add(stop.id, valueAt(m, key));
   }
   const now = currentAge(m);
   const next = nextAge(m);
@@ -246,7 +243,6 @@ const pairBlock = (x, y, pair, rows = PAIR_ROWS, lead = '', seats = null) => blo
 
 // The karmic tail, the three numbers of the bottom line from the centre outwards,
 // written as it is known (9-9-18); its name, and a short reading of it.
-const TAIL_SEATS = ['bottom.inner', 'bottom.mid', 'bottom'];
 const tailCode = (m) => TAIL_SEATS.map((key) => valueAt(m, key)).join('-');
 function tailBlock(m, texts) {
   const code = tailCode(m);
@@ -265,122 +261,64 @@ function tailBlock(m, texts) {
   return section;
 }
 
-// ── what a reading opens (owner, 2026-12-02; matrix/out/claude/structure-proposal.md):
-// 0 free (the amin too portrait and the famous people with it), 1 the paid general
-// reading, 2 VIP (everything else, with a day and time booked through the admin).
-// Until QPay's QR is connected the «Төлбөр төлсөн» button simply opens the next tier;
-// the real payment check replaces pay() then.
-const PAID = ['personality', 'inner', 'core', 'comfort', 'partner', 'relationship-channel', 'career', 'money',
-  'talents', 'body-karma', 'soul-mission', 'soul-challenge', 'age-now'];
-const TIERS = ['Үнэгүй', 'Төлбөртэй тайлал', 'VIP'];
+// ── what a reading opens (owner, 2026-12-02 and 2026-12-08): 0 the amin too (its
+// portrait and the famous people with it), 1 «Таны тайлал», the reader themself, 2 VIP,
+// their lineage and destiny with a day and time booked through the admin. A stop is
+// opened by the stage it stands in, so nothing is half open. Until QPay's QR is
+// connected the «Төлбөр төлөх» button simply opens the stage; the real payment check
+// replaces pay() then.
 let tier = 0;
 let vipTier = 0;
-const needOf = (id) => (PAID.includes(id) ? 1 : 2);
-const stopNeed = (stop) => {
-  if (stop.kind === 'portrait' || stop.kind === 'famous' || stop.kind === 'contents') return 0;
-  if (stop.kind === 'place') return Math.min(...chaptersAt(stop.id).map((c) => needOf(c.id)));
-  if (stop.kind === 'age' || stop.kind === 'career') return 1;
-  // the couple's reading is part of the paid reading (owner, 2026-12-03)
-  if (mode === 'couple') return 1;
-  return 2;
-};
-// closed chapters of a stop that is partly open: their names in one quiet line, and one
-// way on (not a whole price list under every text)
-function moreBlock(titles, level) {
-  const more = make('div', 'more', '');
-  more.append(make('p', '', titles.join(' · ')));
-  const button = make('button', 'cta cta--small', 'Цааш унших');
-  button.type = 'button';
-  const here = filling;
-  button.addEventListener('click', () => offer(level, here));
-  more.append(button);
-  return more;
-}
-// The way into the paid parts (owner, 2026-12-02): one lock per stop, and it shows the
-// whole of what each package opens for this reader, stop by stop with their own numbers
-// and figures, so nothing about the package is left to guess.
-const PRICE = { 1: '49 999₮' };
+// the couple's reading is part of the paid reading (owner, 2026-12-03)
+const stopNeed = (stop) => (mode === 'couple' ? 1 : stop.need ?? 0);
 let gateTexts = null;
-// what a stop is about, in the reader's words: a package is first shown as a handful of
-// such subjects with how many chapters each has, and only then as the full list
-const TOPIC_OF = {
-  centre: 'Таны мөн чанар',
-  'top.mid': 'Авьяас', 'top.inner': 'Авьяас',
-  'right.mid': 'Мөнгө', 'right.inner': 'Мөнгө', 'loveMoney.mid': 'Мөнгө', 'loveMoney.money': 'Мөнгө',
-  'loveMoney.love': 'Хайр, харилцаа', 'bottom.inner': 'Хайр, харилцаа', sexuality: 'Хайр, харилцаа',
-  'bottom.mid': 'Удмын үйлийн үр', 'karmic-tails': 'Удмын үйлийн үр', 'family-comfort': 'Удмын үйлийн үр', 'family-programmes': 'Удмын үйлийн үр',
-  career: 'Ажил мэргэжил', 'age-now': 'Энэ насандаа', parents: 'Эцэг эх, хүүхэд', children: 'Эцэг эх, хүүхэд',
-  booking: 'Мэргэжлийн хүнтэй уулзах цаг',
+// the stops this reader has: the two ages are read only where the ring gives them
+const has = (stop, texts) => {
+  if (stop.kind === 'age') return Boolean(currentAge(person.m));
+  if (stop.kind === 'agenext') { const next = nextAge(person.m); return Boolean(next && rwText(texts, 'age-next', next.value)); }
+  return true;
 };
-function topicOf(stop) {
-  if (stop.kind === 'place' && stop.id in POINT_AGES) return 'Амьдралын үеүд';
-  if (stop.kind === 'link') return 'Зургаан холбоос';
-  if (stop.kind === 'pair') return 'Гол цэгүүдийн хослол';
-  if (stop.id.startsWith('destiny-')) return 'Амьдралын зорилго';
-  return TOPIC_OF[stop.id] ?? stop.group;
+const topicsOf = (stage, texts) => stage.topics.map((topic) => ({ ...topic, stops: topic.stops.filter((stop) => has(stop, texts)) }))
+  .filter((topic) => topic.stops.length);
+// the reader's own figures behind a topic: every number its stops read, once
+function topicCards(topic, texts, most) {
+  const seen = [];
+  for (const stop of topic.stops) for (const n of numbersOf(stopLabel(stop, texts)[1])) if (!seen.includes(n)) seen.push(n);
+  return cards(seen.join(' '), most);
 }
-function topicList(items, withPaid) {
-  const ul = make('ul', 'pack__topics', '');
-  if (withPaid) ul.append(make('li', 'all', 'Төлбөртэй тайллын бүх бүлэг'));
-  const topics = new Map();
-  for (const item of items) topics.set(topicOf(item), [...(topics.get(topicOf(item)) ?? []), item]);
-  for (const [topic, stops] of topics) {
-    const li = make('li', '', topic);
-    // the ages themselves say more than a count; a meeting is one thing, not «1 chapter»
-    const ages = '';
-    const note = ages || (stops[0].kind === 'booking' ? '' : `${stops.length} бүлэг`);
-    if (note) li.append(make('small', '', note));
-    ul.append(li);
-  }
-  return ul;
-}
-function lockBlock(titles, level) {
-  const stops = route();
-  const gate = make('section', 'gate', '');
-  const open = stops.filter((s) => stopNeed(s) <= tier).length;
-  const map = make('div', 'gate__map', '');
-  for (const s of stops) map.append(make('i', stopNeed(s) <= tier ? 'on' : stopNeed(s) === 2 ? 'vip' : '', ''));
-  gate.append(make('p', 'gate__lead', `Таны тайллын ${stops.length} бүлгээс ${open} нь нээлттэй байна`), map);
+const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/></svg>';
+const lockIcon = () => { const i = make('i', 'lockmark', ''); i.innerHTML = LOCK; return i; };
+// The way into the closed stages (owner, 2026-12-02): what each stage opens for this
+// reader, topic by topic with their own figures, so nothing about it is left to guess.
+// The upper stage holds the lower one whole, and says so in its first line.
+function gate(level) {
+  const el = make('section', 'gate', '');
+  el.append(make('p', 'tag', 'Тайллын багцууд'),
+    make('p', 'gate__lead', 'Амин тоо үнэгүй. Таны тайлал таны өөрийн тухай, VIP таны удам, хувь тавилангийн тухай.'));
   const packs = make('div', 'gate__packs', '');
-  for (const lvl of [1, 2].filter((l) => l > tier)) {
-    const items = stops.filter((s) => stopNeed(s) === lvl);
-    const pack = make('div', `pack${lvl === level ? ' pack--here' : ''}`, '');
-    pack.append(make('h3', '', TIERS[lvl]));
-    pack.append(make('p', 'pack__sub', lvl === 1 ? 'Ерөнхий дэлгэрэнгүй тайлал' : 'Бүрэн тайлал, мэргэжлийн хүнтэй уулзах цагтай'));
-    const topics = topicList(items, lvl === 2 && tier < 1);
-    // the couple's reading belongs to the paid reading and to VIP (owner, 2026-12-03)
-    if (mode !== 'couple') {
-      const li = make('li', '', 'Хосын зурхай');
-      li.append(make('small', '', 'хосын матриц, тохирол'));
-      // before the booked meeting, which stays the last line of VIP
-      topics.insertBefore(li, [...topics.children].find((row) => row.textContent.startsWith('Мэргэжлийн')) ?? null);
+  for (const stage of STAGES.filter((s) => s.tier > tier)) {
+    const pack = make('div', `pack${stage.tier === level ? ' pack--here' : ''}`, '');
+    pack.append(make('h3', '', stage.name), make('b', 'pack__price', PRICE[stage.tier] ?? 'Цаг авна'));
+    const list = make('ul', 'pack__topics', '');
+    if (stage.tier === 2 && tier < 1) list.append(make('li', 'all', 'Таны тайлал бүхэлдээ'));
+    for (const topic of topicsOf(stage, gateTexts)) {
+      const li = make('li', '', '');
+      li.append(topicCards(topic, gateTexts, 3), make('span', '', topic.say ?? topic.name));
+      if (topic.stops.length > 1) li.append(make('small', '', `${topic.stops.length} бүлэг`));
+      list.append(li);
     }
-    pack.append(topics);
-    // the paid reading has its price; VIP is arranged in person, so it has none
-    if (PRICE[lvl]) pack.append(make('b', 'pack__price', PRICE[lvl]));
-    const button = make('button', 'cta cta--small', lvl === 2 ? 'Цаг авах' : 'Төлбөр төлөх');
+    pack.append(list);
+    const button = make('button', 'cta cta--small', stage.tier === 2 ? 'Цаг авах' : 'Төлбөр төлөх');
     button.type = 'button';
     // FOR NOW (owner, 2026-12-03, while the texts are being checked): «Цаг авах» opens
     // the VIP reading at once. It is to lead to the booking instead:
     //   closeOffer(); goTo(ROUTE.find((stop) => stop.kind === 'booking'));
-    button.addEventListener('click', () => pay(lvl));
+    button.addEventListener('click', () => pay(stage.tier));
     pack.append(button);
-    // the full list of what the package opens, stop by stop, folded under the subjects
-    const list = make('details', 'pack__list', '');
-    list.append(make('summary', '', `Бүгдийг харах · ${items.length} бүлэг`));
-    pack.append(list);
-    let group = '';
-    for (const item of items) {
-      if (item.group !== group) { group = item.group; list.append(make('h4', '', group)); }
-      const [name, numbers] = gateTexts ? stopLabel(item, gateTexts) : [item.id, ''];
-      const row = make('div', `pack__row${item === (wanted ?? current) ? ' here' : ''}`, '');
-      row.append(stopIcon(item), make('span', '', name), make('b', '', numbers.replace(/-/g, ' · ')));
-      list.append(row);
-    }
     packs.append(pack);
   }
-  gate.append(packs);
-  return gate;
+  el.append(packs);
+  return el;
 }
 
 // ── VIP booking (deploy/booking/server.py behind /api/): the reader picks a day and
@@ -451,72 +389,24 @@ function stopLabel(stop, texts) {
   if (stop.kind === 'compat') return ['Амин тоогоор тохирол', `${couple.a} + ${couple.b}`];
   if (stop.kind === 'zone') return [texts.zones[stop.id]?.name ?? stop.zone.name, numbers(stop.zone.at)];
   if (stop.kind === 'portrait') return [person.portrait?.title ?? 'Хөрөг', String(m.points.centre)];
-  if (stop.kind === 'place') return [placeTitle(stop.id, texts), String(valueAt(m, stop.id))];
+  if (stop.kind === 'topic') return [stop.name, ''];
+  if (stop.kind === 'door') return ['Хосын зурхай', ''];
+  if (stop.kind === 'decade') return [POINT_MEANINGS[stop.key].word, String(valueAt(m, stop.key))];
+  if (stop.kind === 'agenext') return [texts.rw?.['age-next']?.name || chapterOf('age-next').name, String(nextAge(m)?.value ?? '')];
   if (stop.kind === 'link') return [texts.links[stop.id]?.name ?? stop.id, String(m[stop.prop].value)];
   if (stop.kind === 'pair') return [`${POINT_NAMES[stop.seats[0]]} ба ${POINT_NAMES[stop.seats[1]].toLowerCase()}`, numbers(stop.seats).replace(' · ', ' + ')];
   if (stop.kind === 'famous') return [texts.famous?.title ?? 'Алдартнууд', ''];
   if (stop.kind === 'booking') return ['Уулзах цаг захиалах', ''];
   const name = nameOf(chapterOf(stop.id), texts);
   if (stop.kind === 'one') return [name, String(valueAt(m, stop.key))];
-  if (stop.kind === 'age') return [name, ''];
+  if (stop.kind === 'age') return [name, String(currentAge(m)?.value ?? '')];
   if (stop.kind === 'tail') return [name, tailCode(m).split('-').reverse().join('-')];
   return [name, numbers(stop.seats)];
 }
 
-// the pictures of the figures behind a stop's numbers, side by side (the figure of a
-// number is its face: a number is never shown bare, like a page number)
-function figureArt(numbers, most) {
-  const art = make('div', 'art', '');
-  const seen = [...new Set((numbers.match(/\d+/g) ?? []).map(Number))].filter((n) => PICTURES.has(n)).slice(0, most);
-  for (const n of seen) {
-    const img = new Image();
-    img.src = asset(`figures/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
-    art.append(img);
-  }
-  art.classList.add(seen.length ? `art--${seen.length}` : 'art--none');
-  return art;
-}
-
-// the art of a stop: the famous people who share the reader's karmic tail where free
-// pictures of them exist, otherwise the figure of the stop's one number
-function stopArt(stop, numbers, texts, most) {
-  const known = stop.kind === 'tail' ? (texts?.tailFamous ?? []).filter((p) => texts.photos?.[p.name]).slice(0, most) : [];
-  // a figure belongs to one number: a stop of several numbers shows none
-  if (!known.length) return figureArt(new Set(numbers.match(/\d+/g) ?? []).size > 1 ? '' : numbers, most);
-  const art = make('div', `art art--${known.length} art--people`, '');
-  for (const p of known) {
-    const img = new Image();
-    img.src = asset(`famous/${texts.photos[p.name]}.webp`); img.alt = p.name; img.title = p.name; img.loading = 'lazy'; img.decoding = 'async';
-    art.append(img);
-  }
-  art.names = known.map((p) => p.name);
-  return art;
-}
 // what one stop says: [kicker, title, blocks]
 function stopContent(stop, texts) {
   const m = subject();
-  if (stop.kind === 'contents') {
-    return [mode === 'couple' ? couple.names.join(' + ') : 'Аялал', 'Агуулга', [...new Set(route().map((s) => s.group))].map((title) => {
-      const section = make('section', 'toc', '');
-      section.append(make('h3', '', title));
-      const grid = make('div', 'toc__grid', '');
-      for (const item of route().filter((s) => s.group === title)) {
-        const [name, numbers] = stopLabel(item, texts);
-        const need = stopNeed(item);
-        const card = make('button', `card${need > tier ? ' locked' : ''}`, '');
-        card.type = 'button';
-        const art = stopArt(item, numbers, texts, 3);
-        card.append(art.classList.contains('art--none') ? stopIcon(item) : art);
-        if (numbers) card.append(make('b', `card__num${numbers.length > 12 ? ' long' : ''}`, numbers.replace(/-/g, ' · ')));
-        card.append(make('span', 'card__name', name));
-        if (need > tier) card.append(make('small', `toc__tier${need === 2 ? ' vip' : ''}`, need === 2 ? 'VIP' : 'Төлбөртэй'));
-        card.addEventListener('click', () => goTo(item));
-        grid.append(card);
-      }
-      section.append(grid);
-      return section;
-    })];
-  }
   if (mode === 'couple') return coupleContent(stop, texts);
   const c = chapterOf(stop.id);
   if (stop.kind === 'tail') {
@@ -592,27 +482,39 @@ function stopContent(stop, texts) {
     return [`Авьяас ${talent} · мөнгөний цэг ${money}`, c.name, out];
   }
   if (stop.kind === 'age') {
-    // one chapter in two parts (owner, 2026-12-02): the age the person is in
-    // now, then the task the seven generations left, from the age it applies
+    // the age the person is in now
     const now = currentAge(m);
+    if (!now) return [partOf(c.id), nameOf(c, texts), []];
+    const rewritten = rwText(texts, 'age-now', now.value);
+    const entry = texts.chapters['age-now']?.[now.value];
+    return [partOf(c.id), nameOf(c, texts), [rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
+      : block(numberName(now.value), '', entry ? fieldRows(entry) : [['', TALENTS[now.value].text]])]];
+  }
+  if (stop.kind === 'agenext') {
+    // the task the seven generations left, from the age it applies (owner, 2026-12-02)
     const next = nextAge(m);
-    const out = [];
-    const locked = [];
-    if (now) {
-      const rewritten = rwText(texts, 'age-now', now.value);
-      const entry = texts.chapters['age-now']?.[now.value];
-      if (tier < 1) locked.push([nameOf(c, texts), 1]);
-      else out.push(rewritten ? mdBlock(numberName(now.value), `Одоо ${now.years} настай`, rewritten)
-        : block(numberName(now.value), '', entry ? fieldRows(entry) : [['', TALENTS[now.value].text]]));
-    }
     const task = next && rwText(texts, 'age-next', next.value);
-    if (task) {
-      const from = String(next.from).replace('.', ',');
-      if (tier < 2) locked.push([texts.rw['age-next'].name, 2]);
-      else out.push(mdBlock(texts.rw['age-next'].name, `${numberName(next.value)} · ${from} наснаас эхэлнэ`, task));
-    }
-    if (locked.length) out.push(moreBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
-    return [now ? `Одоо · ${now.years} нас` : partOf(c.id), nameOf(c, texts), out];
+    if (!task) return [partOf(c.id), nameOf(c, texts), []];
+    const from = String(next.from).replace('.', ',');
+    return [partOf(c.id), nameOf(c, texts), [mdBlock(numberName(next.value), `${from} наснаас эхэлнэ`, task)]];
+  }
+  if (stop.kind === 'decade') {
+    // The decade that begins at an outer point. The rewritten text speaks of adult
+    // life, so childhood (0 and 10) keeps its own age text where one is written.
+    const n = valueAt(m, stop.key);
+    const age = POINT_AGES[stop.key];
+    const aged = texts.chapters['decades-age']?.[age]?.[n];
+    const rewritten = age < 20 && aged ? null : rwText(texts, 'decades', n);
+    const word = POINT_MEANINGS[stop.key].word;
+    if (rewritten) return [stop.group, word, [mdBlock(numberName(n), '', rewritten)]];
+    return [stop.group, word, [aged ? block(numberName(n), aged.title, [['', aged.text], ['Энэ арван жилийн сургамж', aged.lesson]])
+      : block(numberName(n), '', [['', TALENTS[n].text]])]];
+  }
+  if (stop.kind === 'door') {
+    const go = make('button', 'chapter__open', 'Хосын зурхай нээх');
+    go.type = 'button';
+    go.addEventListener('click', askPartner);
+    return ['', 'Хосын зурхай', [para('Хосынхоо төрсөн өдрийг оруулж, та хоёрын матриц, тохирлыг уншаарай.'), go]];
   }
   if (stop.kind === 'one') {
     const n = valueAt(m, stop.key);
@@ -646,30 +548,6 @@ function stopContent(stop, texts) {
     if (entry.path) out.push(block('Дээд боломжоо хэрэгжүүлэх зам', '', [['', entry.path]]));
     if (entry.blessing) out.push(make('p', 'blessing', entry.blessing));
     return [`Таны хөрөг · ${numberName(n)}`, entry.title, out];
-  }
-  if (stop.kind === 'place') {
-    const key = stop.id;
-    const n = valueAt(m, key);
-    const age = POINT_AGES[key];
-    // the decade that begins at an outer point is read for that age where it is written
-    const decade = texts.chapters['decades-age']?.[age]?.[n];
-    // the rewritten decade speaks of adult life, so childhood (0 and 10) keeps its own age text
-    const own = (id) => (id === 'decades' && age < 20 && decade ? null : rwText(texts, id, n));
-    const rwDecade = own('decades');
-    const locked = [];
-    const blocks = chaptersAt(key).filter((ch) => own(ch.id) || (texts.chapters[ch.id]?.[n] && !(decade && ch.id === 'decades'))).map((ch) => {
-      const title = ch.id === 'decades' ? POINT_MEANINGS[key]?.word ?? nameOf(ch, texts) : nameOf(ch, texts);
-      const rewritten = own(ch.id);
-      if (needOf(ch.id) > tier) { locked.push([title, needOf(ch.id)]); return null; }
-      return rewritten ? mdBlock(title, '', rewritten) : block(title, ch.asks, fieldRows(texts.chapters[ch.id][n]));
-    }).filter(Boolean);
-    const decadeTitle = POINT_MEANINGS[key]?.word ?? '';
-    if (decade && !rwDecade) {
-      if (needOf('decades') > tier) locked.push([decadeTitle, needOf('decades')]);
-      else blocks.push(block(decadeTitle, decade.title, [['', decade.text], ['Энэ арван жилийн сургамж', decade.lesson]]));
-    }
-    if (locked.length) blocks.push(moreBlock(locked.map(([t]) => t), Math.min(...locked.map(([, l]) => l))));
-    return [placeTitle(key, texts), numberName(n), blocks];
   }
   if (stop.kind === 'link') {
     const file = texts.links[stop.id];
@@ -764,7 +642,6 @@ function coupleContent(stop, texts) {
 
 // ── the matrix as a drawing: eight seats on the rim, two more on each line towards
 // the centre, the amin too in the middle, and the three seats of love and money
-const SVG = 'http://www.w3.org/2000/svg';
 const ANGLE = { left: 180, tl: 225, top: 270, tr: 315, right: 0, br: 45, bottom: 90, bl: 135 };
 const R = 400;
 const polar = (deg, r) => [Math.cos((deg * Math.PI) / 180) * r, Math.sin((deg * Math.PI) / 180) * r];
@@ -817,20 +694,6 @@ function light(svg, seats) {
   const on = new Set(seats ?? []);
   for (const el of svg.querySelectorAll('.nd')) el.classList.toggle('on', on.has(el.dataset.k));
 }
-// a little map of the matrix with the places of a stop lit
-function placeIcon(keys) {
-  const at = (key) => (SEAT[key] ? SEAT[key].map((v) => (v / R).toFixed(3)) : null);
-  const pts = (list) => list.map((key) => at(key).join(',')).join(' ');
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '-1.3 -1.3 2.6 2.6');
-  svg.setAttribute('class', 'where');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<circle class="where__ring" r="1"/><polygon points="${pts(['left', 'top', 'right', 'bottom'])}"/><polygon points="${pts(['tl', 'tr', 'br', 'bl'])}"/>`
-    + keys.map(at).filter(Boolean).map(([x, y]) => `<circle class="where__dot" cx="${x}" cy="${y}" r="0.17"/>`).join('');
-  return svg;
-}
-const stopIcon = (stop) => placeIcon(stop.seats);
-
 // ── the views: the home page, the two forms, the matrix being drawn, the reading
 const VIEWS = ['home', 'formv', 'pairv', 'reveal', 'read'];
 let view = 'home';
@@ -955,9 +818,9 @@ let readTexts = null;
 const isClosed = (stop) => mode !== 'couple' && stop.kind !== 'booking' && stopNeed(stop) > tier;
 const numbersOf = (text) => [...new Set((String(text).match(/\d+/g) ?? []).map(Number))].filter((n) => n >= 1 && n <= 22);
 // the number of a part is shown as the card of its figure
-function cards(numbers) {
+function cards(numbers, most = 3) {
   const wrap = make('span', 'pcs', '');
-  for (const n of numbersOf(numbers).slice(0, 3)) {
+  for (const n of numbersOf(numbers).slice(0, most)) {
     const card = make('span', 'pc', '');
     const img = new Image();
     img.src = asset(`figures/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
@@ -978,19 +841,23 @@ function fill(stop) {
   const sec = parts.get(stop);
   const body = sec?.querySelector('.part__body');
   if (!body || body.childElementCount || isClosed(stop)) return;
-  filling = stop;
   const [, title, blocks] = stopContent(stop, readTexts);
-  filling = null;
   body.append(...blocks.filter(Boolean));
   // a first heading that only repeats the part's name is left out
   const same = (text) => String(text ?? '').replace(/[-·\s]+/g, ' ').trim().toLowerCase();
   const head = body.querySelector(':scope > section:first-of-type > h3');
-  const name = sec.querySelector('h3').textContent;
-  if (head && [title, name].some((t) => same(head.textContent) === same(t))) head.hidden = true;
+  const said = [title, sec.querySelector('h3').textContent, sec.querySelector('.part__sub').textContent];
+  if (head && said.some((t) => same(head.textContent) === same(t))) head.hidden = true;
 }
 const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
   if (e.isIntersecting) setCurrent(e.target.stop);
 }), { rootMargin: '-35% 0px -55% 0px' });
+// while a stage's own button is on screen the bar at the foot steps back: one button at a time
+const shown = new Set();
+const own = new IntersectionObserver((entries) => {
+  for (const e of entries) { if (e.isIntersecting) shown.add(e.target); else shown.delete(e.target); }
+  $('lockbar').classList.toggle('away', shown.size > 0);
+});
 const near = new IntersectionObserver((entries) => entries.forEach((e) => {
   if (e.isIntersecting) { fill(e.target.stop); near.unobserve(e.target); }
 }), { rootMargin: '900px 0px' });
@@ -1024,64 +891,118 @@ function readHead() {
   return out;
 }
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
+// one part of the document, written out where it stands
+function partSection(stop, texts) {
+  const [name, numbers] = stopLabel(stop, texts);
+  const sec = make('section', 'part', '');
+  sec.stop = stop;
+  const head = make('div', 'part__h', '');
+  const names = make('div', 'part__names', '');
+  const own = numbersOf(numbers);
+  const sub = own.length === 1 ? numberName(own[0]) : numbers.replace(/-/g, ' · ');
+  // a decade is told by its age: the word alone does not say which one it is
+  const span = stop.kind === 'decade' ? `${POINT_AGES[stop.key]}-${POINT_AGES[stop.key] + 10} нас` : '';
+  names.append(make('h3', '', name), make('span', 'part__sub', [span, sub].filter(Boolean).join(' · ')));
+  head.append(cards(numbers), names);
+  sec.append(head, make('div', 'part__body', ''));
+  near.observe(sec); spy.observe(sec);
+  parts.set(stop, sec);
+  return sec;
+}
+// a closed topic: one quiet row with the reader's own figures and what the topic reads
+function topicRow(topic, stage, texts) {
+  const row = make('button', 'topic', '');
+  row.type = 'button';
+  const names = make('span', 'topic__names', '');
+  const inside = topic.stops.map((stop) => stopLabel(stop, texts)[0]);
+  names.append(make('b', '', topic.name));
+  if (inside.length > 1) names.append(make('small', '', inside.join(' · ')));
+  const figures = topicCards(topic, texts, 4);
+  // the couple's reading: the reader's own card beside one that is not yet known
+  if (topic.stops[0].kind === 'door') figures.append(...cards(String(person.n)).children, make('span', 'pc pc--back', '?'));
+  row.append(figures, names, lockIcon());
+  row.addEventListener('click', () => offer(stage.tier, topic.stops[0]));
+  // while the row is in view the matrix shows the seats the topic reads
+  row.stop = { kind: 'topic', id: topic.name, name: topic.name, seats: [...new Set(topic.stops.flatMap((stop) => stop.seats))] };
+  spy.observe(row);
+  parts.set(row.stop, row);
+  return row;
+}
+// the three stages as a path: where the reader stands and what comes next
+function pathBar() {
+  const nav = make('nav', 'path', '');
+  for (const stage of STAGES) {
+    const open = stage.tier <= tier;
+    const step = make('button', `path__s${open ? ' on' : ''}`, '');
+    step.type = 'button';
+    const names = make('span', '', stage.name);
+    names.append(make('small', '', open ? 'Нээлттэй' : PRICE[stage.tier] ?? 'Цаг авна'));
+    step.append(make('i', '', ROMAN[stage.tier]), names);
+    step.addEventListener('click', () => reach($(`stage-${stage.tier}`)));
+    nav.append(step);
+  }
+  return nav;
+}
+// the head of a stage: its name and what it is about; a closed one has its price and
+// its one button
+function stageHead(stage) {
+  const open = stage.tier <= tier;
+  const head = make('header', `group stagehead${open ? '' : ' stagehead--lock'}`, '');
+  head.id = `stage-${stage.tier}`;
+  head.append(make('p', 'tag', ROMAN[stage.tier]), make('h2', '', stage.name), make('p', 'stagehead__sub', stage.sub));
+  if (open) return head;
+  const go = make('button', 'btn', stage.tier === 2 ? 'Цаг авах' : 'Нээх');
+  go.type = 'button';
+  go.addEventListener('click', () => offer(stage.tier));
+  head.append(make('p', 'stagehead__price', PRICE[stage.tier] ?? 'Цаг авна'), go);
+  own.observe(go);
+  return head;
+}
 async function buildRead() {
   const texts = await (mode === 'couple' ? couple.texts : personTexts());
   readTexts = texts; gateTexts = texts;
   drawMatrix(mx2, subject(), { still: true });
   current = null;
   $('where').replaceChildren();
-  spy.disconnect(); near.disconnect();
-  parts.clear();
+  spy.disconnect(); near.disconnect(); own.disconnect();
+  parts.clear(); shown.clear();
+  $('lockbar').classList.remove('away');
   art.replaceChildren(...readHead());
-  const stops = route();
-  let group = ''; let count = 0;
-  for (const stop of stops) {
-    if (stop.group !== group) {
-      group = stop.group;
-      const head = make('header', 'group', '');
-      head.append(make('p', 'tag', ROMAN[count] ?? ''), make('h2', '', group));
-      count += 1;
-      art.append(head);
+  if (mode === 'couple') {
+    let group = ''; let count = 0;
+    for (const stop of route()) {
+      if (stop.group !== group) {
+        group = stop.group;
+        const head = make('header', 'group', '');
+        head.append(make('p', 'tag', ROMAN[count] ?? ''), make('h2', '', group));
+        count += 1;
+        art.append(head);
+      }
+      art.append(partSection(stop, texts));
     }
-    const [name, numbers] = stopLabel(stop, texts);
-    const closed = isClosed(stop);
-    const sec = make('section', `part${closed ? ' part--lock' : ''}`, '');
-    sec.stop = stop;
-    const head = make('div', 'part__h', '');
-    const names = make('div', 'part__names', '');
-    const own = numbersOf(numbers);
-    const sub = own.length === 1 ? numberName(own[0]) : numbers.replace(/-/g, ' · ');
-    names.append(make('h3', '', name), make('span', 'part__sub', sub));
-    head.append(cards(numbers), names);
-    sec.append(head);
-    if (closed) {
-      const need = stopNeed(stop);
-      const open = make('button', `part__tag${need === 2 ? ' vip' : ''}`, TIERS[need]);
-      open.type = 'button';
-      head.append(open);
-      head.addEventListener('click', () => offer(need, stop));
-    } else {
-      sec.append(make('div', 'part__body', ''));
-      near.observe(sec);
+  } else {
+    art.append(pathBar());
+    for (const stage of STAGES) {
+      const open = stage.tier <= tier;
+      if (stage.tier) art.append(stageHead(stage));
+      for (const topic of topicsOf(stage, texts)) {
+        // the booking is never closed: a reader may ask for a meeting at any stage
+        if (!open && topic.stops.some(isClosed)) { art.append(topicRow(topic, stage, texts)); continue; }
+        if (stage.tier && topic.stops.length > 1) art.append(make('h2', 'topichead', topic.name));
+        for (const stop of topic.stops) art.append(partSection(stop, texts));
+      }
     }
-    spy.observe(sec);
-    parts.set(stop, sec);
-    art.append(sec);
-  }
-  // what is still closed, package by package, closes the document
-  if (mode !== 'couple' && tier < 2) {
-    const head = make('header', 'group', '');
-    head.append(make('p', 'tag', ROMAN[count] ?? ''), make('h2', '', 'Тайллын багцууд'));
-    art.append(head, lockBlock(null, tier + 1));
+    art.querySelector('.part').id = 'stage-0';
   }
   const end = make('div', 'art__end', '');
   const way = (text, act) => { const b = make('button', 'btn btn--ghost', text); b.type = 'button'; b.addEventListener('click', act); end.append(b); };
   if (mode === 'couple') way('Өөрийн матриц', backToPerson); else way('Хосын тохирол', askPartner);
   way('Өөр өдөр', () => enter('formv'));
   art.append(end);
-  const open = stops.filter((stop) => stopNeed(stop) <= tier).length;
-  $('lockbar').hidden = mode === 'couple' || tier >= 2;
-  $('lockbar-text').textContent = `${stops.length} бүлгээс ${open} нь нээлттэй`;
+  // what comes next stays within reach while the reader scrolls
+  const next = STAGES.find((stage) => stage.tier > tier);
+  $('lockbar').hidden = mode === 'couple' || !next;
+  if (next) $('lockbar-text').textContent = `${next.name} · ${PRICE[next.tier] ?? 'таны удам, хувь тавилан'}`;
   return texts;
 }
 async function openRead() {
@@ -1090,16 +1011,23 @@ async function openRead() {
   await buildRead();
 }
 // to a part of the reading: a closed one brings up the packages, an open one is written and brought into view
+// what stands above a place is written before the page scrolls to it: a part that
+// fills late would grow and push the place out of view
+function reach(el, behavior = 'smooth') {
+  if (!el) return;
+  for (const [stop, sec] of parts) if (sec.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) fill(stop);
+  el.scrollIntoView({ block: 'start', behavior });
+}
 async function goTo(stop) {
   if (!stop) return;
   if (isClosed(stop)) { offer(stopNeed(stop), stop); return; }
   closeOffer();
   if (view !== 'read') await openRead();
   fill(stop);
-  parts.get(stop)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  reach(parts.get(stop));
 }
 // the stop that reads one seat: its own stop, or in a couple matrix the zone that reads that place alone
-const placeStop = (key) => route().find((stop) => (stop.kind === 'place' && stop.id === key)
+const placeStop = (key) => route().find((stop) => ((stop.kind === 'one' || stop.kind === 'decade') && stop.seats.length === 1 && stop.seats[0] === key)
   || (stop.kind === 'zone' && stop.zone.at.length === 1 && stop.zone.at[0] === key)) ?? null;
 mx2.addEventListener('click', (e) => {
   const node = e.target.closest('.nd');
@@ -1117,12 +1045,13 @@ function pay(level) {
   const then = afterPay;
   closeOffer();
   if (then) { then(); return; }
-  buildRead().then(() => { if (next && !isClosed(next)) goTo(next); });
+  // the reader lands on what was asked for, or at the head of the stage just opened
+  buildRead().then(() => { if (next && !isClosed(next)) goTo(next); else reach($(`stage-${level}`), 'auto'); });
 }
 async function offer(level, stop = null) {
   wanted = stop;
   gateTexts ??= await (mode === 'couple' ? couple.texts : personTexts());
-  $('offer-body').replaceChildren(lockBlock(null, level));
+  $('offer-body').replaceChildren(gate(level));
   const el = $('offer');
   el.hidden = false;
   $('offer-box').scrollTop = 0;
