@@ -955,10 +955,12 @@ function enter(next) {
   // the dust of the matrix's birth is let go with its screen
   if (next !== 'reveal' && dustAt) { born += 1; dustAt = null; $('dust').width = 0; $('dust').height = 0; }
 }
-// things come out of the dark as they are reached
+// The words of the first screen come out of the dark once they are on screen. The whole
+// screen counts: the page has one screen and no scrolling, so a line held back until it had
+// risen clear of the screen's foot would never come out on a short screen.
 const rv = new IntersectionObserver((entries) => entries.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.add('in'); rv.unobserve(e.target); }
-}), { rootMargin: '0px 0px -12% 0px' });
+}));
 function reveal() { for (const el of document.querySelectorAll('.rv:not(.in)')) rv.observe(el); }
 
 // ── the birth form: who the reading is for, then the birth date
@@ -1338,7 +1340,7 @@ function askPartner() {
 $('form2').addEventListener('submit', (e) => { e.preventDefault(); submitPartner(); });
 $('back2').addEventListener('click', () => enter('read'));
 
-// ── the home page: the matrix behind the first screen, and the 22 figures as cards
+// ── the home page is one screen (owner, 2026-12-08): the matrix turns behind it
 // A piece whose drawing-in has ended keeps a picture layer of its own for as long as its
 // animation stands: more than two hundred layers for this one chart, turning behind the first
 // screen for as long as the page is open. So when its drawing-in is over the chart is left as
@@ -1352,38 +1354,7 @@ function drawHero() {
   settling = setTimeout(() => $('mx-hero').classList.add('still'), DRAWN_T * 1000);
 }
 drawMatrix($('mx-hero'), null);
-const cardView = $('cardview');
-function openCard(n) {
-  $('cardview-img').src = asset(`figures/${n}.jpg`);
-  $('cardview-kicker').replaceChildren(make('b', '', String(n)), ` ${TALENTS[n].name}`);
-  $('cardview-name').textContent = FIGURES[n].name;
-  $('cardview-lead').textContent = TALENTS[n].text;
-  $('cardview-story').textContent = FIGURES[n].story;
-  cardView.hidden = false;
-  cardView.querySelector('.cardview__box').scrollTop = 0;
-  requestAnimationFrame(() => requestAnimationFrame(() => cardView.classList.add('on')));
-}
-function closeCard() {
-  if (cardView.hidden) return;
-  cardView.classList.remove('on');
-  setTimeout(() => { if (!cardView.classList.contains('on')) cardView.hidden = true; }, 350);
-}
-for (let n = 1; n <= 22; n += 1) {
-  const card = make('button', 'fcard', '');
-  card.type = 'button';
-  card.setAttribute('aria-label', `${n}, ${FIGURES[n].name}`);
-  const inner = make('span', 'fcard__in', '');
-  const img = new Image();
-  img.src = asset(`figures/${n}.jpg`); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
-  inner.append(make('i', '', String(n)), img, make('b', '', FIGURES[n].name));
-  card.append(inner);
-  card.addEventListener('click', () => openCard(n));
-  $('strip').append(card);
-}
-$('cardview-close').addEventListener('click', closeCard);
-cardView.addEventListener('click', (e) => { if (e.target === cardView) closeCard(); });
-$('cardview-go').addEventListener('click', () => { closeCard(); enter('formv'); });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCard(); closeOffer(); } });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOffer(); });
 
 // ── the opening film and the song. The film is cut to the song and carries no sound of
 // its own; one tap on the start screen begins both (a page may not start sound by itself).
