@@ -928,7 +928,7 @@ function enter(next) {
   window.scrollTo(0, 0);
   $('lockbar').hidden = true;
   if (next === 'formv') setStep(1);
-  if (next === 'home') reveal();
+  if (next === 'home') { reveal(); drawHero(); }
   // the dust of the matrix's birth is let go with its screen
   if (next !== 'reveal' && dustAt) { born += 1; dustAt = null; $('dust').width = 0; $('dust').height = 0; }
 }
@@ -1319,6 +1319,18 @@ $('form2').addEventListener('submit', (e) => { e.preventDefault(); submitPartner
 $('back2').addEventListener('click', () => enter('read'));
 
 // ── the home page: the matrix behind the first screen, and the 22 figures as cards
+// A piece whose drawing-in has ended keeps a picture layer of its own for as long as its
+// animation stands: more than two hundred layers for this one chart, turning behind the first
+// screen for as long as the page is open. So when its drawing-in is over the chart is left as
+// plain shapes (`still`), which look the same and cost one layer.
+const DRAWN_T = 5;
+let settling = 0;
+// every coming to the first screen draws the chart in anew
+function drawHero() {
+  clearTimeout(settling);
+  $('mx-hero').classList.remove('still');
+  settling = setTimeout(() => $('mx-hero').classList.add('still'), DRAWN_T * 1000);
+}
 drawMatrix($('mx-hero'), null);
 const cardView = $('cardview');
 function openCard(n) {
@@ -1373,7 +1385,8 @@ function endFilm() {
   filmv.pause();
   film.classList.add('out');
   setTimeout(() => film.remove(), 1300);
-  // the first screen draws itself as the film leaves
+  // the first screen was not there under the film; it draws itself as the film leaves
+  drawHero();
   for (const a of $('home').getAnimations({ subtree: true })) { a.cancel(); a.play(); }
   reveal();
 }
@@ -1387,6 +1400,8 @@ else {
   setTimeout(ready, 5000);
   filmv.addEventListener('ended', endFilm);
   filmv.addEventListener('error', endFilm);
+  // the first screen's sky is fetched while the film plays, to be there when the film leaves
+  filmv.addEventListener('playing', () => { new Image().src = asset('star-ring.jpg'); }, { once: true });
   $('film-skip').addEventListener('click', endFilm);
   go.addEventListener('click', () => {
     film.classList.add('playing');
@@ -1433,6 +1448,8 @@ if (query.has('demo')) {
 }
 // for checking in a throttled preview: put every animation at a given second
 window.seek = (t) => {
+  // the first screen's chart, already left as plain shapes, is given its drawing-in back
+  clearTimeout(settling); $('mx-hero').classList.remove('still');
   document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; });
   if (dustAt) { born += 1; dustAt(Math.min(t, BIRTH_T)); }
 };

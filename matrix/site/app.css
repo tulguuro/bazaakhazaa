@@ -57,6 +57,9 @@ body:not([data-view="home"]) .bar a.link, body:not([data-view="home"]) .bar .btn
 body.filming .bar { z-index: 21; background: none; }
 body.filming .bar > .wrap > :not(.sound) { display: none; }
 body.filming .sound { margin-left: auto; }
+/* and nothing stands under the film, so the film has the screen to itself: the first screen
+   comes, drawing itself, as the film leaves */
+body.filming #home, body.filming .sky, body.filming::before, body.filming::after { display: none; }
 .sound[data-state="on"] { color: var(--gold); }
 .sound[data-state="on"] .sound__mute, .sound[data-state="loading"] .sound__mute { opacity: 0; }
 .sound[data-state="on"] .sound__wave, .sound[data-state="loading"] .sound__wave { opacity: 1; animation: wave 1.8s ease-in-out infinite; }
@@ -352,7 +355,7 @@ ul.pack__topics { flex: 1; list-style: none; margin: 24px 0 0; padding: 0; }
 .film__go:disabled { cursor: progress; }
 .film.ready .film__go { opacity: 1; box-shadow: inset 0 0 0 1px rgba(227, 207, 154, 0.6), 0 0 60px -10px rgba(227, 207, 154, 0.45); animation: breathe 2.8s ease-in-out infinite; }
 .film.playing .film__go { opacity: 0; pointer-events: none; animation: none; }
-.film__skip { position: absolute; right: 24px; bottom: 24px; height: 40px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer; background: rgba(7, 9, 15, 0.5); color: var(--ink); font: 500 10px/1 var(--text); letter-spacing: 0.3em; text-transform: uppercase; box-shadow: inset 0 0 0 1px rgba(227, 207, 154, 0.45); backdrop-filter: blur(8px); }
+.film__skip { position: absolute; right: 24px; bottom: 24px; height: 40px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer; background: rgba(7, 9, 15, 0.6); color: var(--ink); font: 500 10px/1 var(--text); letter-spacing: 0.3em; text-transform: uppercase; box-shadow: inset 0 0 0 1px rgba(227, 207, 154, 0.45); }
 @keyframes breathe { 50% { box-shadow: inset 0 0 0 1px var(--gold), 0 0 90px -6px rgba(227, 207, 154, 0.7); } }
 
 @media (max-width: 860px) {
