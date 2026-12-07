@@ -8,13 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Golos+Text:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="matrix/site/app.css?v=216">
+<link rel="stylesheet" href="matrix/site/app.css?v=217">
 </head>
 <body data-view="home">
 <div class="sky" aria-hidden="true"></div>
 
 <!-- the opening film: one tap starts it together with the song -->
 <div class="film" id="film">
+  <canvas id="filmglow" class="film__glow" width="24" height="64" hidden aria-hidden="true"></canvas>
   <video id="filmv" muted playsinline preload="auto" disableremoteplayback></video>
   <button id="film-go" class="film__go" type="button" disabled>Эхлэх</button>
   <button id="film-skip" class="film__skip" type="button">Алгасах</button>
@@ -167,6 +168,6 @@
   </div>
 </div>
 
-<script type="module" src="matrix/site/app.js?v=216"></script>
+<script type="module" src="matrix/site/app.js?v=217"></script>
 </body>
 </html>
