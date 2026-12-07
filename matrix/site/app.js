@@ -1107,11 +1107,8 @@ function readHead() {
   const img = new Image();
   img.src = asset(`figures/${n}.jpg`); img.alt = FIGURES[n].name; img.decoding = 'async';
   const story = make('div', '', '');
-  const text = make('p', 'short', FIGURES[n].story);
-  const more = make('button', 'textbtn', 'Дэлгэрэнгүй');
-  more.type = 'button';
-  more.addEventListener('click', () => { const open = text.classList.toggle('short'); more.textContent = open ? 'Дэлгэрэнгүй' : 'Хураах'; });
-  story.append(make('p', 'tag', 'Таны дүр'), text, more);
+  // the figure's whole story stands open from the start (owner, 2026-12-08)
+  story.append(make('p', 'tag', 'Таны дүр'), make('p', '', FIGURES[n].story));
   fig.append(img, story);
   out.push(fig);
   return out;
