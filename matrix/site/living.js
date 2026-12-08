@@ -5,8 +5,9 @@
 //    middle for phones); its first frame is the still picture shown until it plays. It is one
 //    element, moved to whichever screen is up;
 //  - the matrix is two clips of gold light on black, laid over the sky with `screen` so the
-//    black adds nothing: its birth (8 s), then a loop (10 s) that starts on the birth's last
-//    frame. The code's own chart stays on top as the dark inside of each seat and its number,
+//    black adds nothing: its birth (8 s; `matrix-birth-2`: the footage moved in fits of four
+//    frames, so the heart's breathing in its first 2.6 s was evened), then a loop (10 s) that
+//    starts on the birth's last frame. The code's own chart stays on top as the dark inside of each seat and its number,
 //    each brought in at the second its seat has opened in the birth clip. The loop also turns
 //    at the foot of the first screen;
 //  - the sky answers the matrix: as the spark draws the matrix's circle the Milky Way's ring
@@ -192,7 +193,7 @@ export function createLiving(asset) {
     birthV.style.visibility = 'visible'; loopV.style.visibility = 'hidden'; clip.style.display = 'block';
     place();
   }
-  const prepare = () => Promise.all([give(birthV, 'matrix-birth.mp4'), give(loopV, 'matrix-loop.mp4')]).then((both) => { got = both.every(Boolean); return got; });
+  const prepare = () => Promise.all([give(birthV, 'matrix-birth-2.mp4'), give(loopV, 'matrix-loop.mp4')]).then((both) => { got = both.every(Boolean); return got; });
   const within = (promise, ms) => Promise.race([promise, new Promise((done) => { setTimeout(() => done(false), ms); })]);
   addEventListener('resize', () => { if (on && svg) place(); else lay(); });
   lay();

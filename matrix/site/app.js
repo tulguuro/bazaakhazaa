@@ -16,7 +16,7 @@ import {
   COUPLE_PARTS, COUPLE_TAIL_FILES, COUPLE_ZONE_IDS, FIELDS as COUPLE_FIELDS, TAIL_FIELDS as COUPLE_TAIL_FIELDS, WHERE as COUPLE_WHERE,
 } from '../couple.js';
 import { createSound } from './sound.js';
-import { createLiving } from './living.js';
+import { createLiving } from './living.js?v=221';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
