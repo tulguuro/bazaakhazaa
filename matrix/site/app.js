@@ -11,7 +11,7 @@ import {
   currentAge, nextAge, pairContextFile, pairName,
 } from '../report.js';
 import { TALENTS } from '../talents.js';
-import { FIGURES } from './figures.js?v=228';
+import { FIGURES } from './figures.js?v=229';
 import {
   COUPLE_PARTS, COUPLE_TAIL_FILES, COUPLE_ZONE_IDS, FIELDS as COUPLE_FIELDS, TAIL_FIELDS as COUPLE_TAIL_FIELDS, WHERE as COUPLE_WHERE,
 } from '../couple.js';
