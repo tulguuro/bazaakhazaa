@@ -16,6 +16,7 @@ import {
   COUPLE_PARTS, COUPLE_TAIL_FILES, COUPLE_ZONE_IDS, FIELDS as COUPLE_FIELDS, TAIL_FIELDS as COUPLE_TAIL_FIELDS, WHERE as COUPLE_WHERE,
 } from '../couple.js';
 import { createSound } from './sound.js';
+import { createLiving } from './living.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -940,11 +941,15 @@ function birth(canvas, svg, from = 0) {
   requestAnimationFrame(step);
 }
 addEventListener('resize', () => { if (dustAt && dustHome) dustAt(BIRTH_T); });
+// ── the living sky and the matrix of light: footage where there was a still picture and a drawn
+// chart (living.js). `living.on` is false when the clips are not to be had.
+const living = createLiving(asset);
 // ── the views: the home page, the two forms, the matrix being drawn, the reading
 const VIEWS = ['home', 'formv', 'pairv', 'reveal', 'read'];
 let view = 'home';
 function enter(next) {
   view = next;
+  living.view(next, filmOn);
   closeOffer();
   for (const id of VIEWS) $(id).hidden = id !== next;
   document.body.dataset.view = next;
@@ -1016,27 +1021,46 @@ for (const button of document.querySelectorAll('.gender button')) {
 for (const el of document.querySelectorAll('[data-open]')) el.addEventListener('click', (e) => { e.preventDefault(); enter('formv'); });
 for (const el of document.querySelectorAll('[data-home]')) el.addEventListener('click', (e) => { e.preventDefault(); enter('home'); });
 
-// While the matrix draws itself, what has been worked out is told line by line.
+// While the matrix is born, what has been worked out is told line by line. The matrix is born
+// from the clips of light (living.js): the screen stays up `REVEAL_CLIP_T` seconds, the birth's
+// eight and a little of the matrix alive. Where the clips are not here within `CLIP_WAIT`, or will
+// not play, the code draws the matrix as it did before them, in `REVEAL_T` seconds.
 const REVEAL_T = 7.2;
+const REVEAL_CLIP_T = 12;
+const CLIP_WAIT = 3000;
 let revealTimer = 0;
-function showReveal() {
+let revealing = 0;
+async function showReveal() {
   const lines = mode === 'couple'
     ? [couple.names.join(' ба '), `Амин тоо: ${couple.a} ба ${couple.b}`]
     : [`Төрсөн өдөр: ${person.birth.replace(/-/g, '.')}`, `Амин тоо: ${numberName(person.n)}`, `Таны дүр: ${FIGURES[person.n].name}`];
-  $('calc-title').textContent = mode === 'couple' ? 'Хосын матриц' : 'Таны матриц';
-  const each = (REVEAL_T - 2) / lines.length;
-  $('calc-list').replaceChildren(...lines.map((text, k) => {
-    const li = make('li', '', text);
-    li.style.setProperty('--at', `${(1.2 + k * each).toFixed(2)}s`);
-    return li;
-  }));
-  drawMatrix($('mx-reveal'), subject());
-  enter('reveal');
-  birth($('dust'), $('mx-reveal'));
+  const turn = (revealing += 1);
+  const title = $('calc-title'); const svg = $('mx-reveal');
+  title.textContent = mode === 'couple' ? 'Хосын матриц' : 'Таны матриц';
+  title.removeAttribute('style');
+  const items = lines.map((text) => make('li', '', text));
+  $('calc-list').replaceChildren(...items);
+  drawMatrix(svg, subject());
   clearTimeout(revealTimer);
-  revealTimer = setTimeout(openRead, REVEAL_T * 1000);
+  $('reveal').classList.toggle('ai', living.on);
+  enter('reveal');
+  let clip = false;
+  if (living.on) {
+    clip = (await living.whenReady(CLIP_WAIT)) && view === 'reveal' && turn === revealing && (await living.birth(svg, [title, ...items]));
+    if (view !== 'reveal' || turn !== revealing) return;
+  }
+  if (!clip) {
+    $('reveal').classList.remove('ai');
+    title.removeAttribute('style');
+    const each = (REVEAL_T - 2) / items.length;
+    items.forEach((li, k) => { li.removeAttribute('style'); li.style.setProperty('--at', `${(1.2 + k * each).toFixed(2)}s`); });
+    // drawn anew, so that its drawing-in begins now and not when the wait for the clips began
+    if (living.on) drawMatrix(svg, subject());
+    birth($('dust'), svg);
+  }
+  revealTimer = setTimeout(openRead, (clip ? REVEAL_CLIP_T : REVEAL_T) * 1000);
 }
-$('reveal').addEventListener('click', () => { clearTimeout(revealTimer); openRead(); });
+$('reveal').addEventListener('click', () => { revealing += 1; clearTimeout(revealTimer); openRead(); });
 
 async function submit() {
   const [year, month, day] = ['year', 'month', 'day'].map((id) => Number($(id).value.trim()));
@@ -1491,6 +1515,7 @@ function endFilm() {
   if (!filmOn) return;
   filmOn = false;
   document.body.classList.remove('filming');
+  living.view(view);
   filmv.pause();
   film.classList.add('out');
   setTimeout(() => film.remove(), 1300);
@@ -1511,7 +1536,7 @@ else {
   filmv.addEventListener('ended', endFilm);
   filmv.addEventListener('error', endFilm);
   // the first screen's sky is fetched while the film plays, to be there when the film leaves
-  filmv.addEventListener('playing', () => { new Image().src = asset('star-ring.jpg'); }, { once: true });
+  filmv.addEventListener('playing', () => { new Image().src = living.poster || asset('star-ring.jpg'); }, { once: true });
   $('film-skip').addEventListener('click', endFilm);
   go.addEventListener('click', () => {
     film.classList.add('playing');
@@ -1562,4 +1587,7 @@ window.seek = (t) => {
   clearTimeout(settling); $('mx-hero').classList.remove('still');
   document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; });
   if (dustAt) { born += 1; dustAt(Math.min(t, BIRTH_T)); }
+  // the clips are put at that second too, and the matrix's screen is kept up to be looked at
+  if (view === 'reveal') clearTimeout(revealTimer);
+  return living.seek($('mx-reveal'), [$('calc-title'), ...$('calc-list').children], t);
 };
