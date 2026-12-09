@@ -91,6 +91,7 @@ body.filming #home, body.filming .sky, body.filming::before, body.filming::after
 .hero h1 { margin-top: 26px; font-size: clamp(44px, 6.6vw, 96px); line-height: 0.98; font-weight: 400; }
 .hero h1 em, h2 em { font-style: italic; color: var(--gold); }
 .hero p:not(.tag) { margin: 26px auto 34px; max-width: 26rem; color: var(--dim); font-size: 17px; line-height: 1.7; }
+.hero h1 + .btn { margin-top: 44px; }
 .hero small { display: block; margin-top: 18px; color: var(--dim); font-size: 12px; letter-spacing: 0.08em; }
 .hero__mx { --w: min(980px, 150vw); position: relative; z-index: 1; flex: none; margin-top: auto; width: var(--w); height: calc(var(--w) * 0.26); opacity: 0.75; pointer-events: none; }
 .hero__mx .mx { animation: turn 240s linear infinite; }
