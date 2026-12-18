@@ -1,13 +1,17 @@
 #!/bin/bash
 # Puts the mailbox that sends the sign-up codes into the booking server's settings.
 # The owner runs it on the server; the password is typed here and goes nowhere else:
-#   ssh -t -i ~/.ssh/bazaakhazaa_vps root@45.76.199.91 bash /var/www/bazaakhazaa/deploy/set-mail.sh
+#   ssh -t -i ~/.ssh/bazaakhazaa_vps root@45.76.199.91 bash /var/www/bazaakhazaa/deploy/set-mail.sh info@mergen-ard.com
 # It checks that the mailbox lets us sign in before it writes anything.
 set -euo pipefail
 ENV=/etc/bazaakhazaa-booking.env
 
-read -r -p 'Код илгээх и-мэйл хаяг (жишээ нь info@mergen-ard.com): ' user
-read -r -s -p 'Тэр хаягийн нууц үг: ' pass; echo
+# the address may be given on the command line: set-mail.sh info@mergen-ard.com
+user="${1:-}"
+while [ -z "$user" ]; do read -r -p 'Код илгээх и-мэйл хаяг (Enter: info@mergen-ard.com): ' user; user="${user:-info@mergen-ard.com}"; done
+echo "Хаяг: $user"
+pass=''
+while [ -z "$pass" ]; do read -r -s -p 'Тэр хаягийн нууц үг (бичихэд харагдахгүй): ' pass; echo; done
 case "$user" in *@*.*) ;; *) echo 'И-мэйл хаяг буруу байна.'; exit 1 ;; esac
 case "$pass" in *"'"*|*$'\n'*) echo "Нууц үгэнд ' тэмдэг байгаа тул энэ скрипт бичиж чадахгүй."; exit 1 ;; esac
 
