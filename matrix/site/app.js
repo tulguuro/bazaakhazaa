@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=233';
+import * as account from './account.js?v=234';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -984,19 +984,28 @@ function setStep(n) {
     el.classList.toggle('on', on);
     el.inert = !on;
   }
-  $('wcount').textContent = `${n} / 2`;
+  // the e-mail is a third step while the server can send codes and no one is signed in
+  $('wcount').textContent = `${n} / ${needSignup() ? 3 : 2}`;
   $('wnext').textContent = n === 2 ? 'Матрицаа нээх' : 'Үргэлжлүүлэх';
+  $('wnext').hidden = n === 3;
   $('error').textContent = '';
   markReady();
 }
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (step === 3) return;
   if (step === 2) { submit(); return; }
   if (!gender) { $('error').textContent = 'Хүйсээ сонгоно уу.'; return; }
   setStep(2);
   $('year').focus({ preventScroll: true });
 });
-$('wback').addEventListener('click', () => { if (step === 2) setStep(1); else enter(person ? 'read' : 'home'); });
+$('wback').addEventListener('click', () => {
+  if (step === 3) { $('wacct').dispatchEvent(new Event('acct-leave')); setStep(2); return; }
+  if (step === 2) setStep(1); else enter(person ? 'read' : 'home');
+});
+// sign-up comes at the start (owner, 2026-12-19); an admin opening a booking and the
+// ?demo look skip it
+const needSignup = () => account.ready().signup && !account.signedIn() && !vipTier && !query.has('demo');
 // the date is typed in one go: digits only, a full part passes on to the next one, and
 // deleting in an empty part steps back
 for (const ids of [['year', 'month', 'day', 'wnext'], ['year2', 'month2', 'day2', 'name2']]) {
@@ -1072,6 +1081,12 @@ async function submit() {
   error.textContent = '';
   if (!isValidDate(year, month, day)) { error.textContent = 'Төрсөн он, сар, өдрөө зөв оруулна уу.'; return; }
   if (!gender) { error.textContent = 'Хүйсээ сонгоно уу.'; return; }
+  const birth = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+  await accountReady;
+  if (needSignup()) {
+    setStep(3);
+    if (!await account.signIn($('wacct'), { surname: $('father').value.trim(), name: $('name').value.trim(), birth }, true, true)) return;
+  }
   const m = computeMatrix({ year, month, day }, 'hand');
   const n = m.points.centre;
   const read = (path) => fetch(textUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -1079,10 +1094,8 @@ async function submit() {
   const character = String(energy?.sections?.character ?? '').split(/\n\n+/).filter(Boolean);
   who.name = $('name').value.trim();
   who.father = $('father').value.trim();
-  const birth = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
   // a new reading starts free (an admin opening a booking sees it all), unless the
   // signed-in reader has paid for this birth date before
-  await accountReady;
   tier = Math.max(vipTier, account.paidTier(birth));
   person = { birth, m, n, portrait: texts?.texts?.[n], keywords: energy?.keywords ?? [], character, gender, texts: null };
   mode = 'person';

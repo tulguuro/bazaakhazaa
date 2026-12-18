@@ -407,7 +407,10 @@ ul.pack__topics { flex: 1; list-style: none; margin: 24px 0 0; padding: 0; }
 .acct__form { max-width: 360px; margin: 26px auto 0; text-align: left; }
 .acct__label { margin: 22px 0 0; font: 500 10px/1 var(--text); letter-spacing: 0.36em; text-transform: uppercase; color: var(--dim); }
 .acct__date { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px; }
-.acct__date .book-field { margin-top: 8px; }
+.acct__date .book-field { margin-top: 14px; }
+.ask .acct__form { margin-top: 0; }
+.ask .acct .gate__lead { margin-top: -22px; font-size: 19px; color: var(--dim); }
+#wacct + .hint { margin-top: 34px; }
 .acct .cta { width: 100%; margin-top: 26px; }
 .acct__switch { display: block; margin: 22px auto 0; }
 .acct__who { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 18px 0 0; color: var(--dim); font-size: 13px; }

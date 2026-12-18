@@ -54,12 +54,16 @@ const button = (cls, text) => { const b = el('button', cls, text); b.type = 'but
 
 // Sign up or sign in inside `box`; resolves true once the reader is signed in, false
 // when they leave. `known` fills the fields from the birth form: { surname, name, birth }.
-export function signIn(box, known = {}, startNew = true) {
+// `plain`: the box has its own heading (the start form), so the form shows none, and
+// when the name and birth date are already known only the e-mail is asked.
+export function signIn(box, known = {}, startNew = true, plain = false) {
   return new Promise((done) => {
     let fresh = startNew;
+    const all = Boolean(known.surname && known.name && /^\d{4}-\d\d-\d\d$/.test(known.birth ?? ''));
     const form = () => {
       const wrap = el('section', 'gate acct');
-      wrap.append(el('p', 'tag', 'Бүртгэл'), el('p', 'gate__lead', fresh ? 'И-мэйлээр бүртгүүлэх' : 'И-мэйлээр нэвтрэх'));
+      if (!plain) wrap.append(el('p', 'tag', 'Бүртгэл'));
+      wrap.append(el('p', 'gate__lead', fresh ? 'И-мэйлээр бүртгүүлэх' : 'И-мэйлээр нэвтрэх'));
       const body = el('div', 'acct__form');
       const mail = input({ type: 'email', inputMode: 'email', autocomplete: 'email', maxLength: 254 });
       const surname = input({ maxLength: 60, value: known.surname ?? '' });
@@ -68,7 +72,7 @@ export function signIn(box, known = {}, startNew = true) {
       const year = input({ inputMode: 'numeric', maxLength: 4, placeholder: '0000', value: y ?? '' });
       const month = input({ inputMode: 'numeric', maxLength: 2, placeholder: '00', value: m ?? '' });
       const day = input({ inputMode: 'numeric', maxLength: 2, placeholder: '00', value: d ?? '' });
-      if (fresh) {
+      if (fresh && !(plain && all)) {
         const date = el('div', 'acct__date');
         date.append(field('Он', year), field('Сар', month), field('Өдөр', day));
         body.append(field('Овог', surname), field('Нэр', name), el('p', 'acct__label', 'Төрсөн он, сар, өдөр'), date);
@@ -78,6 +82,7 @@ export function signIn(box, known = {}, startNew = true) {
       const send = button('cta', 'Код илгээх');
       const other = button('textbtn acct__switch', fresh ? 'Бүртгэлтэй бол нэвтрэх' : 'Шинээр бүртгүүлэх');
       other.addEventListener('click', () => { fresh = !fresh; box.replaceChildren(form()); });
+      mail.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send.click(); } });
       send.addEventListener('click', async () => {
         const birth = `${year.value.trim()}-${month.value.trim().padStart(2, '0')}-${day.value.trim().padStart(2, '0')}`;
         const asked = { email: mail.value.trim(), ...(fresh ? { signup: true, surname: surname.value.trim(), name: name.value.trim(), birth } : {}) };
@@ -98,7 +103,8 @@ export function signIn(box, known = {}, startNew = true) {
     };
     const codeForm = (asked) => {
       const wrap = el('section', 'gate acct');
-      wrap.append(el('p', 'tag', 'Бүртгэл'), el('p', 'gate__lead', `${asked.email} хаяг руу 6 оронтой код илгээлээ.`));
+      if (!plain) wrap.append(el('p', 'tag', 'Бүртгэл'));
+      wrap.append(el('p', 'gate__lead', `${asked.email} хаяг руу 6 оронтой код илгээлээ. Ирээгүй бол Spam хавтсаа шалгана уу.`));
       const body = el('div', 'acct__form');
       const code = input({ inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '000000' });
       const error = el('p', 'birth__error');
@@ -113,7 +119,7 @@ export function signIn(box, known = {}, startNew = true) {
         keep(data.token); mine = data.me;
         done(true);
       });
-      code.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok.click(); });
+      code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
       again.addEventListener('click', async () => {
         const { status, data } = await api('code', asked);
         error.textContent = status === 200 ? 'Код дахин илгээлээ.' : say(data);
