@@ -20,3 +20,4 @@ film/
 
 # the admin password of the booking page: local copy only, never in git
 ADMIN-PASSWORD.txt
+__pycache__/

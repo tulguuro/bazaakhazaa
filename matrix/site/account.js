@@ -1,4 +1,4 @@
-// Accounts by e-mail and payment by QPay QR (owner, 2026-12-18), talking to
+// Accounts by e-mail and payment by QPay through Wire (owner, 2026-12-18), talking to
 // deploy/booking/accounts.py behind /api/. The reader signs up with surname, name, birth
 // date and e-mail, types back the code sent there, and pays a tier by QR. A paid tier is
 // kept with the account, so it opens again on any device the reader signs in on.
@@ -126,43 +126,29 @@ export function signIn(box, known = {}, startNew = true) {
   });
 }
 
-// Pay `tier` for this reading by QPay QR inside `box`; resolves true once QPay says paid.
+// Pay `tier` for this reading inside `box`: Wire's page (pay.wire.mn) shows QPay's QR and
+// the bank apps in a new tab, while this one waits; resolves true once Wire says paid.
 export function payByQR(box, { birth, gender, tier, title, price }) {
   return new Promise(async (done) => {
     const wrap = el('section', 'gate acct');
     wrap.append(el('p', 'tag', 'QPay'), el('p', 'gate__lead', `${title} · ${price}`));
-    const status = el('p', 'acct__status', 'QR код бэлдэж байна…');
+    const status = el('p', 'acct__status', 'Бэлдэж байна…');
     wrap.append(status);
     box.replaceChildren(wrap);
     const { status: code, data } = await api('pay', { birth, gender, tier });
-    if (code !== 201) { status.textContent = code === 401 ? 'Дахин нэвтэрнэ үү.' : 'QR код гарсангүй. Дахин оролдоно уу.'; return; }
-    const qr = el('div', 'acct__qr');
-    if (data.qr_image) {
-      const img = new Image();
-      img.alt = 'QPay QR код';
-      img.src = data.qr_image.startsWith('data:') ? data.qr_image : `data:image/png;base64,${data.qr_image}`;
-      qr.append(img);
-    } else qr.append(el('span', '', data.qr_text));
-    wrap.insertBefore(qr, status);
-    wrap.insertBefore(el('p', 'acct__hint', 'Банкны аппаараа QR кодыг уншуулна уу.'), status);
-    if (data.urls?.length) {
-      const banks = el('div', 'acct__banks');
-      for (const bank of data.urls) {
-        const a = el('a', '', '');
-        a.href = bank.link; a.rel = 'noopener';
-        if (bank.logo) { const logo = new Image(); logo.src = bank.logo; logo.alt = ''; logo.loading = 'lazy'; a.append(logo); }
-        a.append(el('span', '', bank.name));
-        banks.append(a);
-      }
-      wrap.insertBefore(banks, status);
-    }
-    status.textContent = 'Төлбөр хүлээж байна…';
-    let left = true;
-    box.addEventListener('acct-leave', () => { left = false; done(false); }, { once: true });
+    if (code !== 201) { status.textContent = code === 401 ? 'Дахин нэвтэрнэ үү.' : 'Төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.'; return; }
+    const go = el('a', 'cta acct__go', 'QR кодоор төлөх');
+    go.href = data.url; go.target = '_blank'; go.rel = 'noopener';
+    wrap.insertBefore(go, status);
+    wrap.insertBefore(el('p', 'acct__hint', 'Төлбөрийн хуудас шинэ цонхонд нээгдэнэ.'), status);
+    status.textContent = '';
+    go.addEventListener('click', () => { status.textContent = 'Төлбөр хүлээж байна…'; });
+    let waiting = true;
+    box.addEventListener('acct-leave', () => { waiting = false; done(false); }, { once: true });
     const t0 = Date.now();
-    while (left && Date.now() - t0 < 20 * 60 * 1000) {
+    while (waiting && Date.now() - t0 < 70 * 60 * 1000) {
       await new Promise((r) => setTimeout(r, 3000));
-      if (!left) return;
+      if (!waiting) return;
       const { status: s, data: d } = await api(`pay/${data.id}`);
       if (s === 200 && d.status === 'paid') {
         status.textContent = 'Төлбөр орлоо.';
@@ -171,6 +157,6 @@ export function payByQR(box, { birth, gender, tier, title, price }) {
         return;
       }
     }
-    if (left) status.textContent = 'Хугацаа дууслаа. Дахин оролдоно уу.';
+    if (waiting) status.textContent = 'Хугацаа дууслаа. Дахин оролдоно уу.';
   });
 }

@@ -127,8 +127,6 @@ class Handler(SimpleHTTPRequestHandler):
             with db() as con:
                 row = con.execute('SELECT * FROM bookings WHERE code=?', (m[1].upper(),)).fetchone()
             return self.send(200, dict(row)) if row else self.send(404, {'error': 'not found'})
-        if path.startswith('/api/qpay/callback/'):
-            return self.do_POST()
         with db() as con:
             answer = accounts.get(con, path, self.headers)
         if answer:
@@ -137,8 +135,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split('?')[0]
-        # QPay's call may carry anything: only the purchase in the path matters
-        data = {} if path.startswith('/api/qpay/callback/') else self.body()
+        if path == '/api/wire/webhook':  # signed over the raw body, so it is read as it came
+            raw = self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 20000))
+            with db() as con:
+                return self.send(*accounts.webhook(con, raw, self.headers))
+        data = self.body()
         if data is None:
             return self.send(400, {'error': 'body'})
         if path == '/api/bookings':

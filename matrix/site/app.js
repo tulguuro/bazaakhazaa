@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=231';
+import * as account from './account.js?v=232';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
