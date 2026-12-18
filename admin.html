@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Захиалгын админ</title>
-<!-- The VIP bookings (deploy/booking/server.py). The page itself is public like the
+<title>Админ</title>
+<!-- The VIP bookings, the accounts and the payments (deploy/booking/server.py, accounts.py). The page itself is public like the
      rest of the site; every request needs the admin password, which this browser
      keeps in localStorage after the first login. -->
 <style>
@@ -32,12 +32,26 @@
   .error { color: var(--new); min-height: 20px; }
   .filters button[aria-pressed="true"] { background: var(--gold); color: #10131c; }
   a { color: var(--gold); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
+  .tabs button[aria-pressed="true"] { background: var(--gold); color: #10131c; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .stat b { display: block; font: 600 22px/1.2 Georgia, serif; color: var(--gold); }
+  .stat span { color: var(--dim); font-size: 13px; }
+  .table { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; white-space: nowrap; }
+  td.num { text-align: right; white-space: nowrap; }
+  td small { color: var(--dim); }
+  .grant { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: end; }
+  .grant label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Захиалгын админ</h1>
-  <p class="soft">VIP уулзалтын захиалгууд. Шинэ захиалга ирэхэд энэ хуудас дуугарч, мэдэгдэл гаргана. Хуудсыг нээлттэй байлгаарай.</p>
+  <h1>Админ</h1>
+  <p class="soft">Шинэ VIP захиалга ирэхэд энэ хуудас дуугарч, мэдэгдэл гаргана. Хуудсыг нээлттэй байлгаарай.</p>
 
   <section id="login" hidden>
     <h2>Нэвтрэх</h2>
@@ -46,6 +60,32 @@
   </section>
 
   <section id="app" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div class="stats" id="stats"></div>
+
+    <div data-tab="pay" hidden>
+      <h2>Төлбөрүүд</h2>
+      <div class="row filters" id="pay-filters"></div>
+      <div class="table"><table><thead><tr><th>Огноо</th><th>Хэн</th><th>Төрсөн</th><th>Багц</th><th>Дүн</th><th>Төлөв</th><th></th></tr></thead><tbody id="pays"></tbody></table></div>
+    </div>
+
+    <div data-tab="people" hidden>
+      <h2>Гараар нээх</h2>
+      <p class="soft">Бэлнээр эсвэл дансаар төлсөн, эсвэл төлбөр нь гацсан хүнд.</p>
+      <div class="grant">
+        <label>И-мэйл<input id="g-email" type="email"></label>
+        <label>Төрсөн өдөр<input id="g-birth" type="date"></label>
+        <label>Хүйс<select id="g-gender"><option value="female">Эмэгтэй</option><option value="male">Эрэгтэй</option></select></label>
+        <label>Багц<select id="g-tier"><option value="1">Таны тайлал</option></select></label>
+        <button id="g-go" class="main">Нээх</button>
+      </div>
+      <p class="error" id="g-error"></p>
+      <h2>Бүртгэлүүд</h2>
+      <div class="row"><input id="people-find" placeholder="И-мэйл, нэрээр хайх" style="min-width: 260px"></div>
+      <div class="table"><table><thead><tr><th>И-мэйл</th><th>Овог, нэр</th><th>Төрсөн</th><th>Бүртгүүлсэн</th><th>Төлсөн</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+    </div>
+
+    <div data-tab="vip">
     <h2>Кодоор хайх</h2>
     <p class="soft">Үйлчлүүлэгч ирээд кодоо үзүүлэхэд энд оруулна. Түүний матрицын бүх тайлбар шинэ цонхонд нээгдэнэ.</p>
     <div class="row"><input id="find" maxlength="6" placeholder="ЖИШЭЭ: K7M2QX" style="text-transform: uppercase"><button id="find-go" class="main">Хайх</button></div>
@@ -54,6 +94,7 @@
     <h2>Захиалгууд <span id="count" class="soft"></span></h2>
     <div class="row filters" id="filters"></div>
     <div id="list"></div>
+    </div>
     <p class="row"><button id="notify">Мэдэгдэл зөвшөөрөх</button><button id="logout">Гарах</button></p>
   </section>
 </main>
@@ -106,7 +147,7 @@ async function refresh() {
     }
   }
   const waiting = list.filter((b) => b.status === 'new').length;
-  document.title = waiting ? `(${waiting}) Захиалгын админ` : 'Захиалгын админ';
+  document.title = waiting ? `(${waiting}) Админ` : 'Админ';
   $('count').textContent = waiting ? `· ${waiting} шинэ` : '';
   render();
 }
@@ -148,7 +189,7 @@ function card(b) {
   return box;
 }
 
-$('enter').onclick = async () => { key = $('key').value; store.set('adminKey', key); known = null; await refresh(); };
+$('enter').onclick = async () => { key = $('key').value; store.set('adminKey', key); known = null; await refresh(); refreshMoney(); };
 $('key').onkeydown = (e) => { if (e.key === 'Enter') $('enter').click(); };
 $('logout').onclick = () => { key = ''; store.set('adminKey', ''); showLogin(); };
 $('notify').onclick = () => { if ('Notification' in window) Notification.requestPermission(); chime(); };
@@ -163,7 +204,80 @@ $('find-go').onclick = async () => {
 };
 $('find').onkeydown = (e) => { if (e.key === 'Enter') $('find-go').click(); };
 
-if (key) refresh(); else showLogin();
+// ── accounts and payments (accounts.py)
+const TIERS = { 1: 'Таны тайлал' };
+const PAY = { paid: 'Төлсөн', new: 'Хүлээгдэж буй' };
+let tab = 'vip';
+let payFilter = 'paid';
+let people = [];
+let pays = [];
+const money = (n) => `${Number(n || 0).toLocaleString('en-US').replace(/,/g, ' ')}₮`;
+const when = (t) => (t || '').replace('T', ' ').slice(0, 16);
+function tabs() {
+  $('tabs').replaceChildren(...[['vip', 'VIP захиалга'], ['pay', 'Төлбөр'], ['people', 'Бүртгэл']].map(([id, label]) => {
+    const b = el('button', { textContent: label }); b.setAttribute('aria-pressed', String(tab === id));
+    b.onclick = () => { tab = id; tabs(); }; return b;
+  }));
+  for (const part of document.querySelectorAll('[data-tab]')) part.hidden = part.dataset.tab !== tab;
+}
+async function refreshMoney() {
+  let a, p;
+  try { [a, p] = await Promise.all([api('/api/admin/accounts'), api('/api/admin/purchases')]); } catch { return; }
+  if (!a || !p) return;
+  people = a; pays = p;
+  const paid = pays.filter((x) => x.status === 'paid');
+  const month = new Date().toISOString().slice(0, 7);
+  $('stats').replaceChildren(...[
+    [people.length, `бүртгэл, ${people.filter((x) => x.verified).length} баталгаажсан`],
+    [paid.length, 'төлсөн тайлал'],
+    [money(paid.reduce((s, x) => s + x.amount, 0)), 'нийт орлого'],
+    [money(paid.filter((x) => (x.paid || '').startsWith(month)).reduce((s, x) => s + x.amount, 0)), 'энэ сарын орлого'],
+  ].map(([n, label]) => el('div', { className: 'stat' }, el('b', { textContent: String(n) }), el('span', { textContent: label }))));
+  renderPays(); renderPeople();
+}
+function renderPays() {
+  $('pay-filters').replaceChildren(...[['paid', 'Төлсөн'], ['all', 'Бүгд']].map(([id, label]) => {
+    const b = el('button', { textContent: label }); b.setAttribute('aria-pressed', String(payFilter === id));
+    b.onclick = () => { payFilter = id; renderPays(); }; return b;
+  }));
+  const shown = pays.filter((x) => payFilter === 'all' || x.status === 'paid');
+  $('pays').replaceChildren(...(shown.length ? shown.map((x) => {
+    const check = x.status === 'paid' ? '' : el('button', { textContent: 'Дахин шалгах', onclick: async () => {
+      const r = await api(`/api/admin/purchases/${x.id}/check`, { method: 'POST', body: '{}' }).catch(() => null);
+      if (r) refreshMoney();
+    } });
+    const state = x.invoice === 'manual' ? 'Гараар нээсэн' : PAY[x.status] || x.status;
+    return el('tr', {}, el('td', { textContent: when(x.paid || x.created) }),
+      el('td', {}, `${[x.surname, x.name].filter(Boolean).join(' ')} `, el('small', { textContent: x.email })),
+      el('td', { textContent: dayText(x.birth) }), el('td', { textContent: TIERS[x.tier] || x.tier }),
+      el('td', { className: 'num', textContent: money(x.amount) }), el('td', { textContent: state }), el('td', {}, check));
+  }) : [el('tr', {}, el('td', { colSpan: 7, className: 'soft', textContent: 'Төлбөр алга.' }))]));
+}
+function renderPeople() {
+  const q = $('people-find').value.trim().toLowerCase();
+  const shown = people.filter((x) => !q || `${x.email} ${x.surname} ${x.name}`.toLowerCase().includes(q));
+  $('people').replaceChildren(...(shown.length ? shown.map((x) => el('tr', {},
+    el('td', { textContent: x.email }), el('td', { textContent: `${x.surname} ${x.name}` }), el('td', { textContent: dayText(x.birth) }),
+    el('td', {}, when(x.created), x.verified ? '' : el('small', { textContent: ' · баталгаажаагүй' })),
+    el('td', { className: 'num', textContent: String(x.paid) }),
+    el('td', {}, el('button', { textContent: 'Гараар нээх', onclick: () => {
+      $('g-email').value = x.email; $('g-birth').value = x.birth; $('g-email').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } })))) : [el('tr', {}, el('td', { colSpan: 6, className: 'soft', textContent: 'Бүртгэл алга.' }))]));
+}
+$('people-find').oninput = renderPeople;
+$('g-go').onclick = async () => {
+  const body = { email: $('g-email').value.trim(), birth: $('g-birth').value, gender: $('g-gender').value, tier: Number($('g-tier').value) };
+  $('g-error').textContent = '';
+  if (!body.email || !body.birth) { $('g-error').textContent = 'И-мэйл, төрсөн өдрөө оруулна уу.'; return; }
+  const r = await fetch('/api/admin/grant', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  if (!r?.ok) { $('g-error').textContent = r?.status === 404 ? 'Ийм и-мэйлтэй бүртгэл алга.' : 'Нээгдсэнгүй.'; return; }
+  $('g-error').textContent = `${body.email}: ${TIERS[body.tier]} нээгдлээ.`;
+  refreshMoney();
+};
+tabs();
+
+if (key) { refresh(); refreshMoney(); } else showLogin();
+setInterval(() => { if (key) refreshMoney(); }, 60000);
 setInterval(() => { if (key) refresh(); }, 30000);
 </script>
 </body>

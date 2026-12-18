@@ -294,3 +294,39 @@ def post(con, path, data, headers, ip):
         con.commit()
         return 201, {'id': pid, 'amount': PRICES[tier], 'url': made['url']}
     return None
+
+
+# ── the admin's view (server.py checks the admin password before calling these)
+def admin_accounts(con):
+    rows = con.execute('''SELECT a.email, a.surname, a.name, a.birth, a.created, a.verified,
+            (SELECT COUNT(*) FROM purchases p WHERE p.email = a.email AND p.status = 'paid') AS paid
+        FROM accounts a ORDER BY a.created DESC LIMIT 2000''').fetchall()
+    return [dict(r) for r in rows]
+
+
+def admin_purchases(con):
+    rows = con.execute('''SELECT p.*, a.surname, a.name FROM purchases p LEFT JOIN accounts a ON a.email = p.email
+        ORDER BY p.created DESC LIMIT 2000''').fetchall()
+    return [dict(r) for r in rows]
+
+
+def admin_check(con, pid):
+    row = con.execute('SELECT * FROM purchases WHERE id=?', (pid,)).fetchone()
+    if not row:
+        return 404, {'error': 'not found'}
+    return 200, {'status': settle(con, row)}
+
+
+def admin_grant(con, data):
+    """Opens a tier by hand (paid in cash, by transfer, or a payment that went wrong)."""
+    email = clean(data.get('email'), 254).lower()
+    tier, birth = data.get('tier'), birth_of(data.get('birth'))
+    if not con.execute('SELECT 1 FROM accounts WHERE email=?', (email,)).fetchone():
+        return 404, {'error': 'account'}
+    if tier not in PRICES or not birth or data.get('gender') not in ('male', 'female'):
+        return 400, {'error': 'fields'}
+    pid = ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(12))
+    con.execute('INSERT INTO purchases VALUES (?,?,?,?,?,?,?,?,?,?)', (
+        pid, email, birth.isoformat(), data['gender'], tier, 0, 'manual', 'paid', stamp(), stamp()))
+    con.commit()
+    return 201, {'id': pid}

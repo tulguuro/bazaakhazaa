@@ -127,6 +127,12 @@ class Handler(SimpleHTTPRequestHandler):
             with db() as con:
                 row = con.execute('SELECT * FROM bookings WHERE code=?', (m[1].upper(),)).fetchone()
             return self.send(200, dict(row)) if row else self.send(404, {'error': 'not found'})
+        if path in ('/api/admin/accounts', '/api/admin/purchases'):
+            if not self.admin():
+                return self.send(401, {'error': 'key'})
+            with db() as con:
+                rows = accounts.admin_accounts(con) if path.endswith('accounts') else accounts.admin_purchases(con)
+            return self.send(200, rows)
         with db() as con:
             answer = accounts.get(con, path, self.headers)
         if answer:
@@ -161,6 +167,12 @@ class Handler(SimpleHTTPRequestHandler):
                     day.isoformat(), slot, clean(data.get('note'), 500), 'new', '', now()))
             SEEN[ip] = recent + [time.time()]
             return self.send(201, {'code': code, 'status': 'new'})
+        m = re.fullmatch(r'/api/admin/purchases/([A-Z0-9]{12})/check', path)
+        if m or path == '/api/admin/grant':
+            if not self.admin():
+                return self.send(401, {'error': 'key'})
+            with db() as con:
+                return self.send(*(accounts.admin_check(con, m[1]) if m else accounts.admin_grant(con, data)))
         m = re.fullmatch(r'/api/admin/bookings/([A-Za-z0-9]{6})', path)
         if m:
             if not self.admin():
