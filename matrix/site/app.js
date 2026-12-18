@@ -17,9 +17,12 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
+import * as account from './account.js?v=231';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
+// the account and what it has paid, asked once at the start (account.js)
+const accountReady = account.config().then((set) => (set.signup ? account.me() : null));
 const asset = (name) => new URL(`../../assets/${name}`, import.meta.url).href;
 const textUrl = (path) => new URL(`../texts/${path}.json`, import.meta.url).href;
 
@@ -296,6 +299,7 @@ function gate(level) {
   const el = make('section', 'gate', '');
   el.append(make('p', 'tag', 'Тайллын багцууд'),
     make('p', 'gate__lead', 'Амин тоо үнэгүй. Таны тайлал таны өөрийн тухай, VIP таны удам, хувь тавилангийн тухай.'));
+  if (account.ready().signup && account.ready().qpay) el.append(accountLine());
   const packs = make('div', 'gate__packs', '');
   for (const stage of STAGES.filter((s) => s.tier > tier)) {
     const pack = make('div', `pack${stage.tier === level ? ' pack--here' : ''}`, '');
@@ -1075,8 +1079,11 @@ async function submit() {
   const character = String(energy?.sections?.character ?? '').split(/\n\n+/).filter(Boolean);
   who.name = $('name').value.trim();
   who.father = $('father').value.trim();
-  tier = vipTier; // a new reading starts free (an admin opening a booking sees it all)
   const birth = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+  // a new reading starts free (an admin opening a booking sees it all), unless the
+  // signed-in reader has paid for this birth date before
+  await accountReady;
+  tier = Math.max(vipTier, account.paidTier(birth));
   person = { birth, m, n, portrait: texts?.texts?.[n], keywords: energy?.keywords ?? [], character, gender, texts: null };
   mode = 'person';
   personTexts();
@@ -1309,9 +1316,18 @@ mx2.addEventListener('click', (e) => {
 $('lockbar-go').addEventListener('click', () => offer(tier + 1));
 
 // ── the packages: a window over the page, so closing it loses nothing.
-// Until QPay's QR is connected «Төлбөр төлөх» simply opens the next tier; the real
-// payment check replaces pay() then.
-function pay(level) {
+// «Төлбөр төлөх» signs the reader up or in by e-mail, then shows QPay's QR and opens the
+// tier once QPay says it is paid (account.js). While the server has no mail or QPay
+// settings it opens the tier at once, as before.
+async function pay(level) {
+  const set = await account.config();
+  if (level === 1 && set.signup && set.qpay && !vipTier) {
+    const box = $('offer-body');
+    $('offer-box').scrollTop = 0;
+    if (!account.signedIn() && !await account.signIn(box, { surname: who.father, name: who.name, birth: person.birth })) return;
+    if (account.paidTier(person.birth) < level
+      && !await account.payByQR(box, { birth: person.birth, gender: person.gender, tier: level, title: STAGES[level].name, price: PRICE[level] })) return;
+  }
   tier = Math.max(tier, level);
   const next = wanted;
   const then = afterPay;
@@ -1320,6 +1336,7 @@ function pay(level) {
   // the reader lands on what was asked for, or at the head of the stage just opened
   buildRead().then(() => { if (next && !isClosed(next)) goTo(next); else reach($(`stage-${level}`), 'auto'); });
 }
+let offerTicket = 0;
 async function offer(level, stop = null) {
   wanted = stop;
   gateTexts ??= await (mode === 'couple' ? couple.texts : personTexts());
@@ -1327,11 +1344,36 @@ async function offer(level, stop = null) {
   const el = $('offer');
   el.hidden = false;
   $('offer-box').scrollTop = 0;
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  // a window closed before it has faded in stays closed
+  const ticket = ++offerTicket;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (ticket === offerTicket) el.classList.add('on'); }));
+}
+// who is signed in, or the way to sign in, at the head of the packages
+function accountLine() {
+  const line = make('p', 'acct__who', '');
+  if (account.signedIn()) {
+    const out = make('button', 'textbtn', 'Гарах');
+    out.type = 'button';
+    out.addEventListener('click', async () => { await account.signOut(); tier = vipTier; closeOffer(); buildRead(); });
+    line.append(make('span', '', account.email()), out);
+    return line;
+  }
+  const go = make('button', 'textbtn', 'Бүртгэлтэй бол нэвтрэх');
+  go.type = 'button';
+  go.addEventListener('click', async () => {
+    if (!await account.signIn($('offer-body'), {}, false)) return;
+    tier = Math.max(tier, account.paidTier(person.birth));
+    closeOffer();
+    buildRead();
+  });
+  line.append(go);
+  return line;
 }
 function closeOffer() {
   const el = $('offer');
   if (el.hidden) return;
+  $('offer-body').dispatchEvent(new Event('acct-leave'));
+  offerTicket += 1;
   wanted = null; afterPay = null;
   el.classList.remove('on');
   setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 350);

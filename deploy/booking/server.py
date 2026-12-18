@@ -15,6 +15,7 @@ nginx passes /api/ here (127.0.0.1:8090). Settings come from the environment:
                      from this folder, so the pages and /api share one address
 """
 import hmac, json, os, re, secrets, sqlite3, threading, time
+import accounts
 from datetime import date, datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,7 @@ def setup():
         con.execute('''CREATE TABLE IF NOT EXISTS bookings (
             code TEXT PRIMARY KEY, created TEXT, name TEXT, birth TEXT, gender TEXT,
             day TEXT, time TEXT, note TEXT, status TEXT, reply TEXT, updated TEXT)''')
+        accounts.setup(con)
 
 
 def now():
@@ -125,11 +127,18 @@ class Handler(SimpleHTTPRequestHandler):
             with db() as con:
                 row = con.execute('SELECT * FROM bookings WHERE code=?', (m[1].upper(),)).fetchone()
             return self.send(200, dict(row)) if row else self.send(404, {'error': 'not found'})
+        if path.startswith('/api/qpay/callback/'):
+            return self.do_POST()
+        with db() as con:
+            answer = accounts.get(con, path, self.headers)
+        if answer:
+            return self.send(*answer)
         self.send(404, {'error': 'not found'})
 
     def do_POST(self):
         path = self.path.split('?')[0]
-        data = self.body()
+        # QPay's call may carry anything: only the purchase in the path matters
+        data = {} if path.startswith('/api/qpay/callback/') else self.body()
         if data is None:
             return self.send(400, {'error': 'body'})
         if path == '/api/bookings':
@@ -170,6 +179,10 @@ class Handler(SimpleHTTPRequestHandler):
                     clean(data.get('reply'), 500) if 'reply' in data else row['reply'], now(), row['code']))
                 row = con.execute('SELECT * FROM bookings WHERE code=?', (row['code'],)).fetchone()
             return self.send(200, dict(row))
+        with db() as con:
+            answer = accounts.post(con, path, data, self.headers, self.ip())
+        if answer:
+            return self.send(*answer)
         self.send(404, {'error': 'not found'})
 
 
