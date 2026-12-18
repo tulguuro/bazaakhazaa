@@ -8,96 +8,191 @@
 <!-- The VIP bookings, the accounts and the payments (deploy/booking/server.py, accounts.py). The page itself is public like the
      rest of the site; every request needs the admin password, which this browser
      keeps in localStorage after the first login. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prata&text=0123456789%E2%82%AE&display=swap">
 <style>
-  :root { --bg: #070a14; --panel: #0f1422; --line: rgba(232, 199, 140, 0.22); --gold: #e8c78c; --ink: #f4ecdc; --dim: #a59f93; --new: #ffb49a; }
+  /* the site's own night and gold (matrix/site/app.css), with the calm a working page needs */
+  :root { --bg: #05060a; --panel: rgba(16, 18, 28, 0.72); --ink: #dfe3ea; --soft: #b9c1d0; --dim: #8f9ab0; --gold: #e3cf9a;
+    --hair: rgba(227, 207, 154, 0.14); --line: rgba(227, 207, 154, 0.32); --new: #f0a48c; --ok: #a9d6b0;
+    --display: "Cormorant Garamond", Georgia, serif; --text: "Golos Text", system-ui, sans-serif; --num: "Prata", Georgia, serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
-  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 60px; }
-  h1 { margin: 0 0 4px; font: 600 26px/1.2 Georgia, serif; color: var(--gold); }
-  h2 { margin: 30px 0 10px; font: 600 19px/1.2 Georgia, serif; color: var(--gold); }
-  .soft { color: var(--dim); }
-  input, select, textarea, button { font: inherit; color: var(--ink); }
-  input, select, textarea { background: #0b0f1b; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; color-scheme: dark; }
-  button { background: none; border: 1px solid var(--gold); border-radius: 999px; padding: 6px 14px; color: var(--gold); cursor: pointer; }
-  button.main { background: var(--gold); color: #10131c; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
-  .card.new { border-color: var(--new); }
-  .card header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
-  .code { font: 600 20px/1 ui-monospace, monospace; letter-spacing: 0.12em; color: var(--gold); }
-  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); }
-  .badge.new { border-color: var(--new); color: var(--new); }
-  .card textarea { width: 100%; margin: 8px 0; }
-  .note { white-space: pre-wrap; margin: 6px 0; }
-  .error { color: var(--new); min-height: 20px; }
-  .filters button[aria-pressed="true"] { background: var(--gold); color: #10131c; }
+  *, *::before, *::after { font-variant-numeric: lining-nums tabular-nums !important; }
+  [hidden] { display: none !important; }
+  html { scrollbar-color: rgba(227, 207, 154, 0.4) #05060a; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: #05060a; }
+  ::-webkit-scrollbar-thumb { background: rgba(227, 207, 154, 0.35); border-radius: 8px; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--text); -webkit-font-smoothing: antialiased; }
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: url(assets/star-ring.jpg) 50% 42% / cover; opacity: 0.16; }
+  body::after { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(120% 90% at 50% 40%, rgba(5, 6, 10, 0.35), #05060a 80%); }
+  h1, h2 { font-family: var(--display); font-weight: 500; margin: 0; color: var(--gold); letter-spacing: 0.01em; }
   a { color: var(--gold); }
-  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
-  .tabs button[aria-pressed="true"] { background: var(--gold); color: #10131c; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
-  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
-  .stat b { display: block; font: 600 22px/1.2 Georgia, serif; color: var(--gold); }
-  .stat span { color: var(--dim); font-size: 13px; }
-  .table { width: 100%; overflow-x: auto; }
+  .soft { color: var(--dim); }
+  .mark { width: 22px; height: 24px; flex: none; }
+
+  input, select, textarea, button { font: inherit; color: var(--ink); }
+  input, select, textarea { min-height: 40px; padding: 8px 12px; background: rgba(5, 6, 10, 0.6); border: 1px solid var(--hair); border-radius: 10px; outline: none; color-scheme: dark; transition: border-color 0.3s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+  select option { background: #0b0d14; }
+  button { min-height: 38px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; background: none; color: var(--gold);
+    box-shadow: inset 0 0 0 1px var(--line); font: 500 13px/1 var(--text); letter-spacing: 0.02em; transition: box-shadow 0.3s, background 0.3s; }
+  button:hover { box-shadow: inset 0 0 0 1px var(--gold); background: rgba(227, 207, 154, 0.07); }
+  button.main, .gate .go { color: #171207; background: linear-gradient(#ead9ab, #bd9f63 60%, #9a7c48); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 40px -12px rgba(227, 207, 154, 0.6); font-weight: 600; }
+  button.main:hover { background: linear-gradient(#f1e2b8, #c8aa6d 60%, #a4864f); }
+  button.quiet { box-shadow: none; color: var(--dim); padding: 0 10px; }
+  button.quiet:hover { color: var(--gold); background: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .error { min-height: 22px; margin: 10px 0 0; color: var(--new); font-size: 14px; }
+  .error.ok { color: var(--ok); }
+
+  /* login: one quiet card in the middle of the night sky */
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 18px; }
+  .gate__card { width: min(380px, 100%); padding: 44px 34px 34px; text-align: center; background: var(--panel); border: 1px solid var(--hair); border-radius: 22px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 30px 90px -30px rgba(0, 0, 0, 0.9); }
+  .gate .mark { width: 30px; height: 32px; }
+  .gate h1 { margin: 18px 0 4px; font-size: 36px; line-height: 1.1; }
+  .gate__sub { margin: 0 0 30px; font: 500 10px/1 var(--text); letter-spacing: 0.38em; text-transform: uppercase; color: var(--dim); }
+  .gate label { display: block; text-align: left; font: 500 10px/1 var(--text); letter-spacing: 0.32em; text-transform: uppercase; color: var(--dim); }
+  .gate input { width: 100%; min-height: 48px; margin-top: 8px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 17px; }
+  .gate .go { width: 100%; height: 52px; margin-top: 28px; font: 600 12px/1 var(--text); letter-spacing: 0.3em; text-transform: uppercase; }
+  .gate__home { display: inline-block; margin-top: 22px; color: var(--dim); font-size: 13px; text-decoration: none; }
+  .gate__home:hover { color: var(--gold); }
+
+  /* the working page */
+  .top { position: sticky; top: 0; z-index: 5; background: linear-gradient(rgba(5, 6, 10, 0.96), rgba(5, 6, 10, 0.82)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--hair); }
+  .top__in { max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--ink); text-decoration: none; font: 600 22px/1 var(--display); }
+  .brand small { font: 500 10px/1 var(--text); letter-spacing: 0.32em; text-transform: uppercase; color: var(--dim); }
+  .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(5, 6, 10, 0.7); box-shadow: inset 0 0 0 1px var(--hair); }
+  .tabs button { box-shadow: none; color: var(--soft); min-height: 34px; padding: 0 16px; }
+  .tabs button[aria-pressed="true"] { color: #171207; background: var(--gold); }
+  .top__tools { display: flex; gap: 2px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 70px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 30px; }
+  .stat { padding: 16px 18px; background: var(--panel); border: 1px solid var(--hair); border-radius: 16px; }
+  .stat b { display: block; font: 400 26px/1.15 var(--num); color: var(--gold); }
+  .stat span { display: block; margin-top: 6px; font-size: 13px; color: var(--dim); }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 20px; margin: 34px 0 14px; }
+  .head:first-child { margin-top: 0; }
+  h2 { font-size: 28px; line-height: 1.15; }
+  h2 .soft { font: 400 14px/1 var(--text); }
+  .lead { margin: -6px 0 16px; color: var(--dim); font-size: 14px; }
+  .filters { gap: 6px; }
+  .filters button { min-height: 32px; padding: 0 14px; font-size: 12px; }
+  .filters button[aria-pressed="true"] { background: rgba(227, 207, 154, 0.14); box-shadow: inset 0 0 0 1px var(--gold); }
+  .panel { padding: 18px 20px; background: var(--panel); border: 1px solid var(--hair); border-radius: 18px; }
+  .find { display: flex; gap: 8px; }
+  .find input { flex: 1; max-width: 260px; font: 600 16px/1 ui-monospace, monospace; letter-spacing: 0.16em; text-transform: uppercase; }
+
+  /* VIP booking cards */
+  .card { margin: 12px 0; padding: 18px 20px; background: var(--panel); border: 1px solid var(--hair); border-radius: 18px; }
+  .card.new { border-color: rgba(240, 164, 140, 0.5); box-shadow: 0 0 0 1px rgba(240, 164, 140, 0.12), 0 0 40px -20px rgba(240, 164, 140, 0.6); }
+  .card header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  .card header b { font-weight: 500; }
+  .code { font: 600 19px/1 ui-monospace, monospace; letter-spacing: 0.14em; color: var(--gold); }
+  .badge { font-size: 12px; line-height: 1; padding: 6px 11px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); color: var(--soft); }
+  .badge.new { box-shadow: inset 0 0 0 1px var(--new); color: var(--new); }
+  .note { white-space: pre-wrap; margin: 12px 0 0; padding: 10px 14px; border-left: 2px solid var(--line); color: var(--soft); background: rgba(227, 207, 154, 0.04); border-radius: 0 10px 10px 0; }
+  .card textarea { display: block; width: 100%; margin: 14px 0 10px; resize: vertical; }
+  .card .row + p { margin: 12px 0 0; font-size: 12px; }
+
+  /* tables */
+  .table { overflow-x: auto; background: var(--panel); border: 1px solid var(--hair); border-radius: 18px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  th { color: var(--dim); font-weight: 500; white-space: nowrap; }
-  td.num { text-align: right; white-space: nowrap; }
-  td small { color: var(--dim); }
-  .grant { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: end; }
-  .grant label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
+  th, td { padding: 12px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--hair); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(227, 207, 154, 0.035); }
+  th { font: 500 10px/1 var(--text); letter-spacing: 0.24em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  td { white-space: nowrap; }
+  td.num { text-align: right; font-family: var(--num); }
+  td small { display: block; color: var(--dim); font-size: 12px; }
+  td button { min-height: 30px; padding: 0 12px; font-size: 12px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1.2; box-shadow: inset 0 0 0 1px var(--hair); color: var(--soft); }
+  .pill.paid { color: var(--ok); box-shadow: inset 0 0 0 1px rgba(169, 214, 176, 0.4); }
+  .pill.wait { color: var(--new); box-shadow: inset 0 0 0 1px rgba(240, 164, 140, 0.4); }
+  .empty { padding: 26px 14px; text-align: center; color: var(--dim); white-space: normal; }
+
+  /* opening a reading by hand */
+  .grant { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  .grant label { display: grid; gap: 6px; font: 500 10px/1 var(--text); letter-spacing: 0.24em; text-transform: uppercase; color: var(--dim); }
+  .grant input, .grant select { width: 100%; letter-spacing: 0; text-transform: none; font-size: 14px; }
+  .grant button { min-height: 40px; }
+  .search { width: min(320px, 100%); }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat b { font-size: 21px; }
+    .grant { grid-template-columns: 1fr 1fr; }
+    .grant label:first-child { grid-column: 1 / -1; }
+    .top__in { padding: 10px 14px; }
+    .tabs { order: 3; width: 100%; }
+    .tabs button { flex: 1; padding: 0 8px; }
+    main { padding: 20px 14px 60px; }
+    h2 { font-size: 24px; }
+    .card, .panel { padding: 16px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Админ</h1>
-  <p class="soft">Шинэ VIP захиалга ирэхэд энэ хуудас дуугарч, мэдэгдэл гаргана. Хуудсыг нээлттэй байлгаарай.</p>
-
-  <section id="login" hidden>
-    <h2>Нэвтрэх</h2>
-    <div class="row"><input id="key" type="password" placeholder="Нууц үг" autocomplete="current-password"><button id="enter" class="main">Нэвтрэх</button></div>
+<section id="login" class="gate" hidden>
+  <div class="gate__card">
+    <svg class="mark" viewBox="0 0 28 30" aria-hidden="true"><circle cx="14" cy="9" r="6.5" fill="#e3cf9a"/><path d="M3 17a11 11 0 0 0 22 0a12.5 9 0 0 1-22 0z" fill="#e3cf9a"/></svg>
+    <h1>Админ</h1>
+    <p class="gate__sub">Мэргэн ард</p>
+    <label for="key">Нууц үг</label>
+    <input id="key" type="password" autocomplete="current-password" autofocus>
+    <button id="enter" class="go">Нэвтрэх</button>
     <p class="error" id="login-error"></p>
-  </section>
+    <a class="gate__home" href="/">Сайт руу буцах</a>
+  </div>
+</section>
 
-  <section id="app" hidden>
-    <div class="tabs" id="tabs"></div>
+<div id="app" hidden>
+  <header class="top"><div class="top__in">
+    <a class="brand" href="/" target="_blank"><svg class="mark" viewBox="0 0 28 30" aria-hidden="true"><circle cx="14" cy="9" r="6.5" fill="#e3cf9a"/><path d="M3 17a11 11 0 0 0 22 0a12.5 9 0 0 1-22 0z" fill="#e3cf9a"/></svg>Админ</a>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="top__tools"><button id="notify" class="quiet">Мэдэгдэл</button><button id="logout" class="quiet">Гарах</button></div>
+  </div></header>
+
+  <main>
     <div class="stats" id="stats"></div>
 
-    <div data-tab="pay" hidden>
-      <h2>Төлбөрүүд</h2>
-      <div class="row filters" id="pay-filters"></div>
-      <div class="table"><table><thead><tr><th>Огноо</th><th>Хэн</th><th>Төрсөн</th><th>Багц</th><th>Дүн</th><th>Төлөв</th><th></th></tr></thead><tbody id="pays"></tbody></table></div>
-    </div>
-
-    <div data-tab="people" hidden>
-      <h2>Гараар нээх</h2>
-      <p class="soft">Бэлнээр эсвэл дансаар төлсөн, эсвэл төлбөр нь гацсан хүнд.</p>
-      <div class="grant">
-        <label>И-мэйл<input id="g-email" type="email"></label>
-        <label>Төрсөн өдөр<input id="g-birth" type="date"></label>
-        <label>Хүйс<select id="g-gender"><option value="female">Эмэгтэй</option><option value="male">Эрэгтэй</option></select></label>
-        <label>Багц<select id="g-tier"><option value="1">Таны тайлал</option></select></label>
-        <button id="g-go" class="main">Нээх</button>
+    <section data-tab="vip">
+      <div class="head"><h2>Кодоор хайх</h2></div>
+      <div class="panel">
+        <p class="lead" style="margin: 0 0 12px">Үйлчлүүлэгч ирээд кодоо үзүүлэхэд энд оруулна. Түүний матрицын бүх тайлбар шинэ цонхонд нээгдэнэ.</p>
+        <div class="find"><input id="find" maxlength="6" placeholder="K7M2QX"><button id="find-go" class="main">Хайх</button></div>
+        <div id="found"></div>
       </div>
-      <p class="error" id="g-error"></p>
-      <h2>Бүртгэлүүд</h2>
-      <div class="row"><input id="people-find" placeholder="И-мэйл, нэрээр хайх" style="min-width: 260px"></div>
-      <div class="table"><table><thead><tr><th>И-мэйл</th><th>Овог, нэр</th><th>Төрсөн</th><th>Бүртгүүлсэн</th><th>Төлсөн</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
-    </div>
+      <div class="head"><h2>Захиалгууд <span id="count" class="soft"></span></h2><div class="row filters" id="filters"></div></div>
+      <p class="lead">Шинэ захиалга ирэхэд энэ хуудас дуугарч, мэдэгдэл гаргана. Хуудсыг нээлттэй байлгаарай.</p>
+      <div id="list"></div>
+    </section>
 
-    <div data-tab="vip">
-    <h2>Кодоор хайх</h2>
-    <p class="soft">Үйлчлүүлэгч ирээд кодоо үзүүлэхэд энд оруулна. Түүний матрицын бүх тайлбар шинэ цонхонд нээгдэнэ.</p>
-    <div class="row"><input id="find" maxlength="6" placeholder="ЖИШЭЭ: K7M2QX" style="text-transform: uppercase"><button id="find-go" class="main">Хайх</button></div>
-    <div id="found"></div>
+    <section data-tab="pay" hidden>
+      <div class="head"><h2>Төлбөрүүд</h2><div class="row filters" id="pay-filters"></div></div>
+      <div class="table"><table><thead><tr><th>Огноо</th><th>Хэн</th><th>Төрсөн</th><th>Багц</th><th style="text-align:right">Дүн</th><th>Төлөв</th><th></th></tr></thead><tbody id="pays"></tbody></table></div>
+    </section>
 
-    <h2>Захиалгууд <span id="count" class="soft"></span></h2>
-    <div class="row filters" id="filters"></div>
-    <div id="list"></div>
-    </div>
-    <p class="row"><button id="notify">Мэдэгдэл зөвшөөрөх</button><button id="logout">Гарах</button></p>
-  </section>
-</main>
+    <section data-tab="people" hidden>
+      <div class="head"><h2>Гараар нээх</h2></div>
+      <div class="panel">
+        <p class="lead" style="margin: 0 0 14px">Бэлнээр эсвэл дансаар төлсөн, эсвэл төлбөр нь гацсан хүнд.</p>
+        <div class="grant">
+          <label>И-мэйл<input id="g-email" type="email"></label>
+          <label>Төрсөн өдөр<input id="g-birth" type="date"></label>
+          <label>Хүйс<select id="g-gender"><option value="female">Эмэгтэй</option><option value="male">Эрэгтэй</option></select></label>
+          <label>Багц<select id="g-tier"><option value="1">Таны тайлал</option></select></label>
+          <button id="g-go" class="main">Нээх</button>
+        </div>
+        <p class="error" id="g-error"></p>
+      </div>
+      <div class="head"><h2>Бүртгэлүүд</h2><input id="people-find" class="search" placeholder="И-мэйл, нэрээр хайх"></div>
+      <div class="table"><table><thead><tr><th>Хэн</th><th>Төрсөн</th><th>Бүртгүүлсэн</th><th style="text-align:right">Төлсөн</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+    </section>
+  </main>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
 const STATUS = { new: 'Шинэ', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцалсан', done: 'Уулзалт болсон' };
@@ -115,7 +210,7 @@ async function api(path, options = {}) {
   if (response.status === 401) { key = ''; store.set('adminKey', ''); showLogin('Нууц үг буруу байна.'); throw new Error('key'); }
   return response.ok ? response.json() : null;
 }
-function showLogin(message = '') { $('app').hidden = true; $('login').hidden = false; $('login-error').textContent = message; }
+function showLogin(message = '') { $('app').hidden = true; $('login').hidden = false; $('login-error').textContent = message; $('key').focus(); }
 
 // a short two-tone chime, made in the browser (no sound file)
 function chime() {
@@ -136,7 +231,7 @@ async function refresh() {
   let list;
   try { list = await api('/api/admin/bookings'); } catch { return; }
   if (!list) return;
-  $('login').hidden = true; $('app').hidden = false;
+  $('login').hidden = true; $('app').hidden = false; $('key').value = ''; $('login-error').textContent = '';
   bookings = list;
   const fresh = known ? list.filter((b) => !known.has(b.code)) : [];
   known = new Set(list.map((b) => b.code));
@@ -159,7 +254,7 @@ function render() {
     b.onclick = () => { filter = id; render(); }; return b;
   }));
   const shown = bookings.filter((b) => groups[filter].includes(b.status));
-  $('list').replaceChildren(...(shown.length ? shown.map(card) : [el('p', { className: 'soft', textContent: 'Захиалга алга.' })]));
+  $('list').replaceChildren(...(shown.length ? shown.map(card) : [el('div', { className: 'card empty', textContent: 'Захиалга алга.' })]));
 }
 
 function card(b) {
@@ -191,7 +286,7 @@ function card(b) {
 
 $('enter').onclick = async () => { key = $('key').value; store.set('adminKey', key); known = null; await refresh(); refreshMoney(); };
 $('key').onkeydown = (e) => { if (e.key === 'Enter') $('enter').click(); };
-$('logout').onclick = () => { key = ''; store.set('adminKey', ''); showLogin(); };
+$('logout').onclick = () => { key = ''; store.set('adminKey', ''); known = null; showLogin(); };
 $('notify').onclick = () => { if ('Notification' in window) Notification.requestPermission(); chime(); };
 $('find-go').onclick = async () => {
   const code = $('find').value.trim().toUpperCase();
@@ -228,7 +323,7 @@ async function refreshMoney() {
   const paid = pays.filter((x) => x.status === 'paid');
   const month = new Date().toISOString().slice(0, 7);
   $('stats').replaceChildren(...[
-    [people.length, `бүртгэл, ${people.filter((x) => x.verified).length} баталгаажсан`],
+    [people.length, 'бүртгэл'],
     [paid.length, 'төлсөн тайлал'],
     [money(paid.reduce((s, x) => s + x.amount, 0)), 'нийт орлого'],
     [money(paid.filter((x) => (x.paid || '').startsWith(month)).reduce((s, x) => s + x.amount, 0)), 'энэ сарын орлого'],
@@ -246,32 +341,32 @@ function renderPays() {
       const r = await api(`/api/admin/purchases/${x.id}/check`, { method: 'POST', body: '{}' }).catch(() => null);
       if (r) refreshMoney();
     } });
-    const state = x.invoice === 'manual' ? 'Гараар нээсэн' : PAY[x.status] || x.status;
+    const state = el('span', { className: `pill ${x.status === 'paid' ? 'paid' : 'wait'}`, textContent: x.invoice === 'manual' ? 'Гараар нээсэн' : PAY[x.status] || x.status });
     return el('tr', {}, el('td', { textContent: when(x.paid || x.created) }),
-      el('td', {}, `${[x.surname, x.name].filter(Boolean).join(' ')} `, el('small', { textContent: x.email })),
+      el('td', {}, [x.surname, x.name].filter(Boolean).join(' ') || '·', el('small', { textContent: x.email })),
       el('td', { textContent: dayText(x.birth) }), el('td', { textContent: TIERS[x.tier] || x.tier }),
-      el('td', { className: 'num', textContent: money(x.amount) }), el('td', { textContent: state }), el('td', {}, check));
-  }) : [el('tr', {}, el('td', { colSpan: 7, className: 'soft', textContent: 'Төлбөр алга.' }))]));
+      el('td', { className: 'num', textContent: money(x.amount) }), el('td', {}, state), el('td', {}, check));
+  }) : [el('tr', {}, el('td', { colSpan: 7, className: 'empty', textContent: 'Төлбөр алга.' }))]));
 }
 function renderPeople() {
   const q = $('people-find').value.trim().toLowerCase();
   const shown = people.filter((x) => !q || `${x.email} ${x.surname} ${x.name}`.toLowerCase().includes(q));
   $('people').replaceChildren(...(shown.length ? shown.map((x) => el('tr', {},
-    el('td', { textContent: x.email }), el('td', { textContent: `${x.surname} ${x.name}` }), el('td', { textContent: dayText(x.birth) }),
+    el('td', {}, `${x.surname} ${x.name}`, el('small', { textContent: x.email })), el('td', { textContent: dayText(x.birth) }),
     el('td', {}, when(x.created), x.verified ? '' : el('small', { textContent: ' · баталгаажаагүй' })),
     el('td', { className: 'num', textContent: String(x.paid) }),
     el('td', {}, el('button', { textContent: 'Гараар нээх', onclick: () => {
       $('g-email').value = x.email; $('g-birth').value = x.birth; $('g-email').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } })))) : [el('tr', {}, el('td', { colSpan: 6, className: 'soft', textContent: 'Бүртгэл алга.' }))]));
+    } })))) : [el('tr', {}, el('td', { colSpan: 5, className: 'empty', textContent: 'Бүртгэл алга.' }))]));
 }
 $('people-find').oninput = renderPeople;
 $('g-go').onclick = async () => {
   const body = { email: $('g-email').value.trim(), birth: $('g-birth').value, gender: $('g-gender').value, tier: Number($('g-tier').value) };
-  $('g-error').textContent = '';
+  $('g-error').textContent = ''; $('g-error').classList.remove('ok');
   if (!body.email || !body.birth) { $('g-error').textContent = 'И-мэйл, төрсөн өдрөө оруулна уу.'; return; }
   const r = await fetch('/api/admin/grant', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   if (!r?.ok) { $('g-error').textContent = r?.status === 404 ? 'Ийм и-мэйлтэй бүртгэл алга.' : 'Нээгдсэнгүй.'; return; }
-  $('g-error').textContent = `${body.email}: ${TIERS[body.tier]} нээгдлээ.`;
+  $('g-error').textContent = `${body.email}: ${TIERS[body.tier]} нээгдлээ.`; $('g-error').classList.add('ok');
   refreshMoney();
 };
 tabs();
