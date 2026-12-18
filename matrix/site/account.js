@@ -80,13 +80,15 @@ export function signIn(box, known = {}, startNew = true) {
       other.addEventListener('click', () => { fresh = !fresh; box.replaceChildren(form()); });
       send.addEventListener('click', async () => {
         const birth = `${year.value.trim()}-${month.value.trim().padStart(2, '0')}-${day.value.trim().padStart(2, '0')}`;
-        const asked = { email: mail.value.trim(), ...(fresh ? { surname: surname.value.trim(), name: name.value.trim(), birth } : {}) };
+        const asked = { email: mail.value.trim(), ...(fresh ? { signup: true, surname: surname.value.trim(), name: name.value.trim(), birth } : {}) };
         if (!/^\S+@\S+\.\S{2,}$/.test(asked.email)) { error.textContent = ERRORS.email; return; }
         if (fresh && (!asked.surname || !asked.name || !/^\d{4}-\d\d-\d\d$/.test(birth))) { error.textContent = ERRORS.new; return; }
         send.disabled = true; error.textContent = '';
         const { status, data } = await api('code', asked);
         send.disabled = false;
         if (status === 400 && data.new) { fresh = true; box.replaceChildren(form()); box.querySelector('.birth__error').textContent = 'Энэ хаягаар бүртгэл алга. Шинээр бүртгүүлнэ үү.'; box.querySelector('input[type=email]').value = asked.email; return; }
+        // the address already has an account: one account to an address, so the reader signs in to it
+        if (status === 409 && data.taken) { fresh = false; box.replaceChildren(form()); box.querySelector('.birth__error').textContent = 'Энэ и-мэйл хаягаар бүртгэл үүссэн байна. Нэвтэрнэ үү.'; box.querySelector('input[type=email]').value = asked.email; return; }
         if (status !== 200) { error.textContent = say(data); return; }
         box.replaceChildren(codeForm(asked));
       });

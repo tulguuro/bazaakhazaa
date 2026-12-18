@@ -231,6 +231,9 @@ def post(con, path, data, headers, ip):
         if not EMAIL.fullmatch(email):
             return 400, {'error': 'email'}
         acct = con.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
+        # one account to an address: a second sign-up with it is sent to sign in (owner, 2026-12-19)
+        if data.get('signup') and acct and acct['verified']:
+            return 409, {'error': 'taken', 'taken': True}
         if not acct or not acct['verified']:
             surname, name, birth = clean(data.get('surname'), 60), clean(data.get('name'), 60), birth_of(data.get('birth'))
             if not name or not surname or not birth:

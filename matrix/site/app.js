@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=232';
+import * as account from './account.js?v=233';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -299,7 +299,7 @@ function gate(level) {
   const el = make('section', 'gate', '');
   el.append(make('p', 'tag', 'Тайллын багцууд'),
     make('p', 'gate__lead', 'Амин тоо үнэгүй. Таны тайлал таны өөрийн тухай, VIP таны удам, хувь тавилангийн тухай.'));
-  if (account.ready().signup && account.ready().qpay) el.append(accountLine());
+  if (account.ready().signup) el.append(accountLine());
   const packs = make('div', 'gate__packs', '');
   for (const stage of STAGES.filter((s) => s.tier > tier)) {
     const pack = make('div', `pack${stage.tier === level ? ' pack--here' : ''}`, '');
@@ -1295,15 +1295,21 @@ async function openRead() {
 function reach(el, behavior = 'smooth') {
   if (!el) return;
   for (const [stop, sec] of parts) if (sec.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) fill(stop);
-  el.scrollIntoView({ block: 'start', behavior });
+  if (behavior === 'smooth') { el.scrollIntoView({ block: 'start', behavior }); return; }
+  // a jump (a stage just opened): the page's smooth scrolling is held off for it, or the
+  // reader would watch the whole reading slide past (owner, 2026-12-19)
+  const root = document.documentElement;
+  root.style.scrollBehavior = 'auto';
+  el.scrollIntoView({ block: 'start' });
+  setTimeout(() => { root.style.scrollBehavior = ''; }, 50);
 }
-async function goTo(stop) {
+async function goTo(stop, behavior = 'smooth') {
   if (!stop) return;
   if (isClosed(stop)) { offer(stopNeed(stop), stop); return; }
   closeOffer();
   if (view !== 'read') await openRead();
   fill(stop);
-  reach(parts.get(stop));
+  reach(parts.get(stop), behavior);
 }
 // the stop that reads one seat: its own stop, or in a couple matrix the zone that reads that place alone
 const placeStop = (key) => route().find((stop) => ((stop.kind === 'one' || stop.kind === 'decade') && stop.seats.length === 1 && stop.seats[0] === key)
@@ -1321,11 +1327,13 @@ $('lockbar-go').addEventListener('click', () => offer(tier + 1));
 // settings it opens the tier at once, as before.
 async function pay(level) {
   const set = await account.config();
-  if (level === 1 && set.signup && set.qpay && !vipTier) {
+  // the reader signs up (or in) first, for either button, once the server can send the
+  // codes; then QPay for a paid tier, once the server has Wire's key (owner, 2026-12-19)
+  if (set.signup && !vipTier) {
     const box = $('offer-body');
     $('offer-box').scrollTop = 0;
     if (!account.signedIn() && !await account.signIn(box, { surname: who.father, name: who.name, birth: person.birth })) return;
-    if (account.paidTier(person.birth) < level
+    if (level === 1 && set.qpay && account.paidTier(person.birth) < level
       && !await account.payByQR(box, { birth: person.birth, gender: person.gender, tier: level, title: STAGES[level].name, price: PRICE[level] })) return;
   }
   tier = Math.max(tier, level);
@@ -1334,7 +1342,7 @@ async function pay(level) {
   closeOffer();
   if (then) { then(); return; }
   // the reader lands on what was asked for, or at the head of the stage just opened
-  buildRead().then(() => { if (next && !isClosed(next)) goTo(next); else reach($(`stage-${level}`), 'auto'); });
+  buildRead().then(() => { if (next && !isClosed(next)) goTo(next, 'auto'); else reach($(`stage-${level}`), 'auto'); });
 }
 let offerTicket = 0;
 async function offer(level, stop = null) {
