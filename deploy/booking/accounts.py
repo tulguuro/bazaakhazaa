@@ -1,8 +1,10 @@
 """Accounts by e-mail and payment by QPay through Wire (wire.mn), for deploy/booking/server.py (standard library only).
 
-Sign-up: the reader gives surname, name, birth date and e-mail; a six-digit code goes to
-that address; the code typed back on the site gives a session token (no passwords are kept).
-Sign-in later is the same: e-mail, then the code.
+Sign-up: the reader gives surname, name, birth date, e-mail and a password; a six-digit code
+goes to that address and, typed back on the site, confirms the address and gives a session
+token. Later the reader signs in with e-mail and password (owner, 2026-12-19). A forgotten
+password: a code goes to the address, and the code with a new password signs the reader in.
+Passwords are kept only as PBKDF2-SHA256 hashes.
 
 Payment (docs.wire.mn): a signed-in reader asks for a tier for one birth date; the server
 makes a Wire PaymentIntent and a hosted checkout session, whose page (pay.wire.mn) shows
@@ -77,6 +79,40 @@ def setup(con):
         CREATE TABLE IF NOT EXISTS purchases (
             id TEXT PRIMARY KEY, email TEXT, birth TEXT, gender TEXT, tier INTEGER, amount INTEGER,
             invoice TEXT, status TEXT, created TEXT, paid TEXT);''')
+    if 'pass' not in [r[1] for r in con.execute('PRAGMA table_info(accounts)')]:
+        con.execute("ALTER TABLE accounts ADD COLUMN pass TEXT DEFAULT ''")
+        con.commit()
+
+
+ROUNDS = 200_000
+
+
+def hash_pass(password):
+    salt = secrets.token_bytes(16)
+    return f'pbkdf2${ROUNDS}${salt.hex()}${hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ROUNDS).hex()}'
+
+
+def pass_ok(stored, password):
+    try:
+        _, rounds, salt, want = (stored or '').split('$')
+        got = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), int(rounds)).hex()
+    except ValueError:
+        return False
+    return hmac.compare_digest(got, want)
+
+
+def pass_of(data):
+    """The password as sent, or None when it is too short or too long."""
+    password = str(data.get('password') or '')
+    return password if 8 <= len(password) <= 200 else None
+
+
+def session(con, email):
+    token = secrets.token_urlsafe(32)
+    con.execute('INSERT INTO sessions VALUES (?,?,?)', (digest(token), email, stamp()))
+    con.commit()
+    acct = con.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
+    return 200, {'token': token, 'me': me(con, acct)}
 
 
 def clean(value, size):
@@ -238,8 +274,11 @@ def post(con, path, data, headers, ip):
             surname, name, birth = clean(data.get('surname'), 60), clean(data.get('name'), 60), birth_of(data.get('birth'))
             if not name or not surname or not birth:
                 return 400, {'error': 'new', 'new': True}
-            con.execute('INSERT OR REPLACE INTO accounts VALUES (?,?,?,?,?,?)',
-                        (email, surname, name, birth.isoformat(), stamp(), ''))
+            password = pass_of(data)
+            if not password:
+                return 400, {'error': 'password'}
+            con.execute('INSERT OR REPLACE INTO accounts (email, surname, name, birth, created, verified, pass) VALUES (?,?,?,?,?,?,?)',
+                        (email, surname, name, birth.isoformat(), stamp(), '', hash_pass(password)))
             acct = con.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
         if flood(email, 5, 3600) or flood(ip, 20, 3600):
             return 429, {'error': 'too many'}
@@ -256,6 +295,10 @@ def post(con, path, data, headers, ip):
         row = con.execute('SELECT * FROM codes WHERE email=?', (email,)).fetchone()
         if not row or row['tries'] >= 5 or datetime.fromisoformat(row['expires']) < now():
             return 400, {'error': 'expired'}
+        # a new password comes with the code when the reader has forgotten the old one
+        password = pass_of(data) if data.get('password') else ''
+        if password is None:
+            return 400, {'error': 'password'}
         if not hmac.compare_digest(row['hash'], digest(email + code)):
             con.execute('UPDATE codes SET tries=tries+1 WHERE email=?', (email,))
             con.commit()
@@ -263,11 +306,23 @@ def post(con, path, data, headers, ip):
             return 400, {'error': 'code'}
         con.execute('DELETE FROM codes WHERE email=?', (email,))
         con.execute("UPDATE accounts SET verified=? WHERE email=? AND verified=''", (stamp(), email))
-        token = secrets.token_urlsafe(32)
-        con.execute('INSERT INTO sessions VALUES (?,?,?)', (digest(token), email, stamp()))
-        con.commit()
+        if password:
+            con.execute('UPDATE accounts SET pass=? WHERE email=?', (hash_pass(password), email))
+            # a changed password signs out every other device
+            con.execute('DELETE FROM sessions WHERE email=?', (email,))
+        return session(con, email)
+    if path == '/api/login':
+        email = clean(data.get('email'), 254).lower()
+        password = str(data.get('password') or '')[:200]
+        if flood(f'login {email}', 10, 900) or flood(f'login {ip}', 40, 900):
+            return 429, {'error': 'too many'}
         acct = con.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
-        return 200, {'token': token, 'me': me(con, acct)}
+        if acct and acct['verified'] and not acct['pass']:
+            return 400, {'error': 'nopass'}
+        if not acct or not acct['verified'] or not pass_ok(acct['pass'], password):
+            time.sleep(1)
+            return 400, {'error': 'login'}
+        return session(con, email)
     if path == '/api/logout':
         token = (headers.get('Authorization') or '').removeprefix('Bearer ').strip()
         con.execute('DELETE FROM sessions WHERE hash=?', (digest(token),))
