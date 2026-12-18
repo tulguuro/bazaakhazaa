@@ -36,5 +36,5 @@ fi
 echo "site ready: $(git -C "$SITE_DIR" log -1 --format='%h %s')"
 
 # HTTPS, once both A records point here (run once; renewal is automatic):
-#   certbot --nginx -d bazaakhazaa.world -d www.bazaakhazaa.world \
+#   certbot --nginx -d bazaakhazaa.world -d www.bazaakhazaa.world -d mergen-ard.com -d www.mergen-ard.com \
 #     --redirect --agree-tos --register-unsafely-without-email -n
