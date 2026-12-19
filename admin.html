@@ -172,7 +172,7 @@
 
     <section data-tab="pay" hidden>
       <div class="head"><h2>Төлбөрүүд</h2><div class="row filters" id="pay-filters"></div></div>
-      <div class="table"><table><thead><tr><th>Огноо</th><th>Хэн</th><th>Төрсөн</th><th>Багц</th><th style="text-align:right">Дүн</th><th>Төлөв</th><th></th></tr></thead><tbody id="pays"></tbody></table></div>
+      <div class="table"><table><thead><tr><th>Огноо</th><th>Хэн</th><th>Төрсөн</th><th>Хүйс</th><th>Багц</th><th style="text-align:right">Дүн</th><th>Төлөв</th><th></th></tr></thead><tbody id="pays"></tbody></table></div>
     </section>
 
     <section data-tab="people" hidden>
@@ -189,7 +189,7 @@
         <p class="error" id="g-error"></p>
       </div>
       <div class="head"><h2>Бүртгэлүүд</h2><input id="people-find" class="search" placeholder="И-мэйл, нэрээр хайх"></div>
-      <div class="table"><table><thead><tr><th>Хэн</th><th>Төрсөн</th><th>Бүртгүүлсэн</th><th style="text-align:right">Төлсөн</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+      <div class="table"><table><thead><tr><th>Хэн</th><th>Төрсөн</th><th>Хүйс</th><th>Бүртгүүлсэн</th><th style="text-align:right">Төлсөн</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
     </section>
   </main>
 </div>
@@ -344,20 +344,21 @@ function renderPays() {
     const state = el('span', { className: `pill ${x.status === 'paid' ? 'paid' : 'wait'}`, textContent: x.invoice === 'manual' ? 'Гараар нээсэн' : PAY[x.status] || x.status });
     return el('tr', {}, el('td', { textContent: when(x.paid || x.created) }),
       el('td', {}, [x.surname, x.name].filter(Boolean).join(' ') || '·', el('small', { textContent: x.email })),
-      el('td', { textContent: dayText(x.birth) }), el('td', { textContent: TIERS[x.tier] || x.tier }),
+      el('td', { textContent: dayText(x.birth) }), el('td', { textContent: GENDER[x.gender] || '·' }), el('td', { textContent: TIERS[x.tier] || x.tier }),
       el('td', { className: 'num', textContent: money(x.amount) }), el('td', {}, state), el('td', {}, check));
-  }) : [el('tr', {}, el('td', { colSpan: 7, className: 'empty', textContent: 'Төлбөр алга.' }))]));
+  }) : [el('tr', {}, el('td', { colSpan: 8, className: 'empty', textContent: 'Төлбөр алга.' }))]));
 }
 function renderPeople() {
   const q = $('people-find').value.trim().toLowerCase();
   const shown = people.filter((x) => !q || `${x.email} ${x.surname} ${x.name}`.toLowerCase().includes(q));
   $('people').replaceChildren(...(shown.length ? shown.map((x) => el('tr', {},
     el('td', {}, `${x.surname} ${x.name}`, el('small', { textContent: x.email })), el('td', { textContent: dayText(x.birth) }),
+    el('td', { textContent: GENDER[x.gender] || '·' }),
     el('td', {}, when(x.created), x.verified ? '' : el('small', { textContent: ' · баталгаажаагүй' })),
     el('td', { className: 'num', textContent: String(x.paid) }),
     el('td', {}, el('button', { textContent: 'Гараар нээх', onclick: () => {
-      $('g-email').value = x.email; $('g-birth').value = x.birth; $('g-email').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } })))) : [el('tr', {}, el('td', { colSpan: 5, className: 'empty', textContent: 'Бүртгэл алга.' }))]));
+      $('g-email').value = x.email; $('g-birth').value = x.birth; if (GENDER[x.gender]) $('g-gender').value = x.gender; $('g-email').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } })))) : [el('tr', {}, el('td', { colSpan: 6, className: 'empty', textContent: 'Бүртгэл алга.' }))]));
 }
 $('people-find').oninput = renderPeople;
 $('g-go').onclick = async () => {

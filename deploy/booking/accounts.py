@@ -368,7 +368,7 @@ def post(con, path, data, headers, ip):
 
 # ── the admin's view (server.py checks the admin password before calling these)
 def admin_accounts(con):
-    rows = con.execute('''SELECT a.email, a.surname, a.name, a.birth, a.created, a.verified,
+    rows = con.execute('''SELECT a.email, a.surname, a.name, a.birth, a.gender, a.created, a.verified,
             (SELECT COUNT(*) FROM purchases p WHERE p.email = a.email AND p.status = 'paid') AS paid
         FROM accounts a ORDER BY a.created DESC LIMIT 2000''').fetchall()
     return [dict(r) for r in rows]
