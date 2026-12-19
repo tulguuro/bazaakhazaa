@@ -195,7 +195,7 @@
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
-const STATUS = { new: 'Шинэ', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцалсан', done: 'Уулзалт болсон' };
+const STATUS = { new: 'Шинэ', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцалсан', done: 'Уулзалт болсон', cancelled: 'Үйлчлүүлэгч цуцалсан' };
 const GENDER = { male: 'Эрэгтэй', female: 'Эмэгтэй' };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 let key = store.get('adminKey') || '';
@@ -262,7 +262,7 @@ function card(b) {
   const badge = el('span', { className: `badge${b.status === 'new' ? ' new' : ''}`, textContent: STATUS[b.status] || b.status });
   box.append(el('header', {}, el('span', { className: 'code', textContent: b.code }), badge,
     el('b', { textContent: `${dayText(b.day)} · ${b.time}` }),
-    el('span', { textContent: `${b.name || 'Нэргүй'} · төрсөн ${dayText(b.birth)} · ${GENDER[b.gender] || ''}` })));
+    el('span', { textContent: `${b.name || 'Нэргүй'} · төрсөн ${dayText(b.birth)} · ${GENDER[b.gender] || ''}${b.email ? ` · ${b.email}` : ''}` })));
   if (b.note) box.append(el('p', { className: 'note', textContent: b.note }));
   const reply = el('textarea', { rows: 2, maxLength: 500, placeholder: 'Үйлчлүүлэгчид харагдах хариу (заавал биш)', value: b.reply || '' });
   const day = el('input', { type: 'date', value: b.day });

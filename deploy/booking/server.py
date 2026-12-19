@@ -19,6 +19,7 @@ import accounts
 from datetime import date, datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 DB = os.environ.get('BOOKING_DB', '/var/lib/bazaakhazaa/booking.db')
 KEY = os.environ.get('BOOKING_ADMIN_KEY', '')
@@ -26,7 +27,9 @@ PORT = int(os.environ.get('BOOKING_PORT', '8090'))
 STATIC = os.environ.get('BOOKING_STATIC', '')
 # codes are read aloud and typed by hand: no 0/O, 1/I/L
 ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-STATUSES = ('new', 'confirmed', 'moved', 'declined', 'done')
+STATUSES = ('new', 'confirmed', 'moved', 'declined', 'done', 'cancelled')
+OPEN = ('new', 'confirmed', 'moved')  # a booking that holds its time
+HOURS = [f'{h}:00' for h in range(10, 19)]
 LOCK = threading.Lock()
 SEEN = {}  # ip -> recent booking times, a small guard against floods
 FAILS = {}  # ip -> recent wrong admin keys
@@ -44,6 +47,9 @@ def setup():
         con.execute('''CREATE TABLE IF NOT EXISTS bookings (
             code TEXT PRIMARY KEY, created TEXT, name TEXT, birth TEXT, gender TEXT,
             day TEXT, time TEXT, note TEXT, status TEXT, reply TEXT, updated TEXT)''')
+        # a booking belongs to the account that made it (2026-12-19); older ones have none
+        if 'email' not in [r[1] for r in con.execute('PRAGMA table_info(bookings)')]:
+            con.execute("ALTER TABLE bookings ADD COLUMN email TEXT DEFAULT ''")
         accounts.setup(con)
 
 
@@ -63,7 +69,13 @@ def valid_day(text):
 
 
 def public(row):
-    return {'code': row['code'], 'status': row['status'], 'day': row['day'], 'time': row['time'], 'reply': row['reply']}
+    return {'code': row['code'], 'status': row['status'], 'day': row['day'], 'time': row['time'], 'reply': row['reply'],
+            'note': row['note']}
+
+
+def taken(con, day):
+    """The times of a day that another booking already holds."""
+    return [r['time'] for r in con.execute(f"SELECT time FROM bookings WHERE day=? AND status IN {OPEN}", (day,))]
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -114,6 +126,20 @@ class Handler(SimpleHTTPRequestHandler):
             with db() as con:
                 row = con.execute('SELECT * FROM bookings WHERE code=?', (m[1].upper(),)).fetchone()
             return self.send(200, public(row)) if row else self.send(404, {'error': 'not found'})
+        # the signed-in reader's own bookings, and the times still free on a day
+        if path == '/api/my/bookings':
+            with db() as con:
+                acct = accounts.account_of(con, self.headers)
+                if not acct:
+                    return self.send(401, {'error': 'session'})
+                rows = con.execute('SELECT * FROM bookings WHERE email=? ORDER BY created DESC LIMIT 50', (acct['email'],)).fetchall()
+            return self.send(200, [public(r) for r in rows])
+        if path == '/api/slots':
+            day = valid_day((parse_qs(urlsplit(self.path).query).get('day') or [''])[0])
+            if not day:
+                return self.send(400, {'error': 'day'})
+            with db() as con:
+                return self.send(200, {'day': day.isoformat(), 'hours': HOURS, 'taken': taken(con, day.isoformat())})
         if path == '/api/admin/bookings':
             if not self.admin():
                 return self.send(401, {'error': 'key'})
@@ -153,20 +179,47 @@ class Handler(SimpleHTTPRequestHandler):
             recent = [t for t in SEEN.get(ip, []) if t > time.time() - 3600]
             if len(recent) >= 10:
                 return self.send(429, {'error': 'too many'})
-            birth, day = valid_day(data.get('birth')), valid_day(data.get('day'))
-            slot = clean(data.get('time'), 5)
-            if not birth or not day or day < date.today() or data.get('gender') not in ('male', 'female') \
-                    or not re.fullmatch(r'\d\d:\d\d', slot):
-                return self.send(400, {'error': 'fields'})
             with LOCK, db() as con:
+                # once accounts are on, a booking is made by a signed-in reader, with the
+                # name, birth date and sex of the account
+                acct = accounts.account_of(con, self.headers)
+                if accounts.mail_ready() and not acct:
+                    return self.send(401, {'error': 'session'})
+                name = f"{acct['surname']} {acct['name']}".strip() if acct else clean(data.get('name'), 80)
+                birth = valid_day(acct['birth'] if acct else data.get('birth'))
+                gender = (acct['gender'] if acct and acct['gender'] else data.get('gender'))
+                day = valid_day(data.get('day'))
+                slot = clean(data.get('time'), 5)
+                if not birth or not day or day <= date.today() or gender not in ('male', 'female') or slot not in HOURS:
+                    return self.send(400, {'error': 'fields'})
+                if slot in taken(con, day.isoformat()):
+                    return self.send(409, {'error': 'taken'})
+                if acct and con.execute(f"SELECT 1 FROM bookings WHERE email=? AND status IN {OPEN}", (acct['email'],)).fetchone():
+                    return self.send(409, {'error': 'open'})
                 code = ''.join(secrets.choice(ALPHABET) for _ in range(6))
                 while con.execute('SELECT 1 FROM bookings WHERE code=?', (code,)).fetchone():
                     code = ''.join(secrets.choice(ALPHABET) for _ in range(6))
-                con.execute('INSERT INTO bookings VALUES (?,?,?,?,?,?,?,?,?,?,?)', (
-                    code, now(), clean(data.get('name'), 80), birth.isoformat(), data['gender'],
-                    day.isoformat(), slot, clean(data.get('note'), 500), 'new', '', now()))
+                con.execute('INSERT INTO bookings (code, created, name, birth, gender, day, time, note, status, reply, updated, email) '
+                            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (
+                                code, now(), name, birth.isoformat(), gender, day.isoformat(), slot,
+                                clean(data.get('note'), 500), 'new', '', now(), acct['email'] if acct else ''))
+                row = con.execute('SELECT * FROM bookings WHERE code=?', (code,)).fetchone()
             SEEN[ip] = recent + [time.time()]
-            return self.send(201, {'code': code, 'status': 'new'})
+            return self.send(201, public(row))
+        # the reader calls off their own booking
+        m = re.fullmatch(r'/api/my/bookings/([A-Za-z0-9]{6})/cancel', path)
+        if m:
+            with db() as con:
+                acct = accounts.account_of(con, self.headers)
+                if not acct:
+                    return self.send(401, {'error': 'session'})
+                row = con.execute('SELECT * FROM bookings WHERE code=? AND email=?', (m[1].upper(), acct['email'])).fetchone()
+                if not row:
+                    return self.send(404, {'error': 'not found'})
+                if row['status'] in OPEN:
+                    con.execute("UPDATE bookings SET status='cancelled', updated=? WHERE code=?", (now(), row['code']))
+                row = con.execute('SELECT * FROM bookings WHERE code=?', (row['code'],)).fetchone()
+            return self.send(200, public(row))
         m = re.fullmatch(r'/api/admin/purchases/([A-Z0-9]{12})/check', path)
         if m or path == '/api/admin/grant':
             if not self.admin():

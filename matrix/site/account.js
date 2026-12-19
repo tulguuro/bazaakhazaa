@@ -20,6 +20,8 @@ const api = async (path, body) => {
   if (!r) return { status: 0, data: {} };
   return { status: r.status, data: await r.json().catch(() => ({})) };
 };
+// the same call for the booking part of the page (app.js), with the session
+export const call = (path, body) => api(path, body);
 const keep = (value) => { token = value; try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* private window */ } };
 
 export async function config() {

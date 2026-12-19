@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=236';
+import * as account from './account.js?v=237';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -326,64 +326,138 @@ function gate(level) {
   return el;
 }
 
-// ── VIP booking (deploy/booking/server.py behind /api/): the reader picks a day and
-// a time and gets a code. The admin confirms or answers in admin.html; the answer
-// shows here under the same code. The reader shows the code when coming in person.
+// ── VIP booking (deploy/booking/server.py behind /api/). Since the accounts (owner,
+// 2026-12-19) a booking belongs to the signed-in reader: no code to keep, the name and
+// birth date come from the account, and the reader sees it from any device. The reader
+// picks a day from the next two weeks and a free hour; one open booking at a time.
 const BOOKING_STATUS = {
-  new: 'Хүлээгдэж байна', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцлагдсан', done: 'Уулзалт болсон',
+  new: 'Хүлээгдэж байна', confirmed: 'Баталгаажсан', moved: 'Өөр цаг санал болгосон', declined: 'Цуцлагдсан',
+  done: 'Уулзалт болсон', cancelled: 'Та цуцалсан',
 };
+const OPEN_BOOKING = ['new', 'confirmed', 'moved'];
+const WEEKDAY = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
 const myCodes = () => { try { return JSON.parse(localStorage.getItem('bookings') ?? '[]'); } catch { return []; } };
-const keepCode = (code) => { try { localStorage.setItem('bookings', JSON.stringify([...new Set([code, ...myCodes()])])); } catch { /* private window */ } };
 const dayText = (day) => day.split('-').reverse().join('.');
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayLong = (day) => { const d = new Date(`${day}T12:00`); return `${day.replace(/-/g, '.')}, ${WEEKDAY[d.getDay()]}`; };
 function field(label, input) {
   const wrap = make('label', 'book-field', '');
   wrap.append(make('span', '', label), input);
   return wrap;
 }
 function bookingBlocks() {
-  const out = [];
-  // the reader's earlier bookings and what the admin answered
-  for (const code of myCodes()) {
-    const section = block(`Код ${code}`, '', []);
-    const line = make('p', '', 'Шалгаж байна…');
-    section.append(line);
-    out.push(section);
-    fetch(`/api/bookings/${code}`).then((r) => (r.ok ? r.json() : null)).then((b) => {
-      if (!b) { line.textContent = 'Энэ захиалга олдсонгүй.'; return; }
-      line.textContent = `${BOOKING_STATUS[b.status] ?? b.status} · ${dayText(b.day)}, ${b.time}`;
-      if (b.reply) section.append(make('p', 'md__sum', b.reply));
-    }).catch(() => { line.textContent = 'Холбогдож чадсангүй. Дараа дахин оролдоно уу.'; });
+  const box = make('section', 'chapter booking', '');
+  box.append(make('p', 'booking__wait', 'Ачаалж байна…'));
+  drawBooking(box);
+  return [box];
+}
+async function drawBooking(box) {
+  await accountReady;
+  const accounts = account.ready().signup;
+  if (accounts && !account.signedIn()) {
+    box.replaceChildren(make('p', 'booking__lead', 'Цаг захиалахын тулд бүртгэлээрээ нэвтэрнэ үү.'));
+    return;
   }
-  const form = block(myCodes().length ? 'Шинэ цаг захиалах' : 'Уулзах өдөр, цагаа сонгоно уу', '',
-    [['', 'Мэргэжлийн хүн таны матрицыг бүтнээр нь уншиж, биечлэн зөвлөгөө өгнө. Захиалгыг тань админ хүлээн авч баталгаажуулна.']]);
-  form.classList.add('booking');
-  const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 80, value: who.name });
-  const day = Object.assign(document.createElement('input'), { type: 'date', min: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
-  const time = document.createElement('select');
-  for (let h = 10; h <= 18; h += 1) time.append(new Option(`${h}:00`, `${h}:00`));
-  const note = Object.assign(document.createElement('textarea'), { rows: 3, maxLength: 500 });
-  const error = make('p', 'birth__error', '');
-  const send = make('button', 'chapter__open', 'Захиалах');
-  send.type = 'button';
-  send.addEventListener('click', async () => {
-    if (!day.value) { error.textContent = 'Өдрөө сонгоно уу.'; return; }
-    send.disabled = true;
-    error.textContent = '';
-    const response = await fetch('/api/bookings', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name.value, birth: person.birth, gender: person.gender, day: day.value, time: time.value, note: note.value }),
-    }).catch(() => null);
-    const booked = response?.ok ? await response.json() : null;
-    send.disabled = false;
-    if (!booked) { error.textContent = 'Захиалга илгээгдсэнгүй. Дахин оролдоно уу.'; return; }
-    keepCode(booked.code);
-    const done = block('Таны захиалга илгээгдлээ', '', [['', `Таны код: ${booked.code}`],
-      ['', 'Энэ кодыг хадгалаарай. Админ баталгаажуулсны дараа хариу нь энд гарна. Уулзалтад ирэхдээ кодоо үзүүлнэ.']]);
-    done.querySelector('p').className = 'blessing';
-    form.replaceWith(done);
+  const { status, data } = accounts ? await account.call('my/bookings') : { status: 0, data: [] };
+  const mine = status === 200 ? data : [];
+  const open = mine.find((b) => OPEN_BOOKING.includes(b.status));
+  box.replaceChildren();
+  if (open) { box.append(...bookedCard(open, box)); return; }
+  box.append(...picker(box));
+  const past = mine.filter((b) => !OPEN_BOOKING.includes(b.status)).slice(0, 3);
+  if (past.length) {
+    const list = make('ul', 'booking__past', '');
+    for (const b of past) list.append(make('li', '', `${dayText(b.day)} · ${b.time} · ${BOOKING_STATUS[b.status] ?? b.status}`));
+    box.append(make('p', 'booking__label', 'Өмнөх захиалгууд'), list);
+  }
+  // a booking made before the accounts, kept in this browser by its code
+  for (const code of myCodes()) {
+    fetch(`/api/bookings/${code}`).then((r) => (r.ok ? r.json() : null)).then((b) => {
+      if (b && OPEN_BOOKING.includes(b.status)) box.append(make('p', 'booking__old', `Өмнөх захиалга ${code}: ${dayText(b.day)}, ${b.time} · ${BOOKING_STATUS[b.status]}`));
+    }).catch(() => {});
+  }
+}
+// the reader's open booking: when, what the admin said, and the way to call it off
+function bookedCard(b, box) {
+  const card = make('div', `booking__card is-${b.status}`, '');
+  card.append(make('span', 'booking__pill', BOOKING_STATUS[b.status] ?? b.status), make('p', 'booking__when', dayLong(b.day)), make('p', 'booking__hour', b.time));
+  const say = { new: 'Админ таны захиалгыг удахгүй баталгаажуулна. Хариу энд гарна.', confirmed: 'Таны уулзалт баталгаажлаа. Тогтсон цагтаа ирээрэй.', moved: 'Админ дээрх цагийг санал болгосон. Тохирохгүй бол цуцлаад өөр цаг захиална уу.' };
+  card.append(make('p', 'booking__say', say[b.status] ?? ''));
+  if (b.reply) card.append(make('p', 'booking__reply', b.reply));
+  if (b.note) card.append(make('p', 'booking__note', `Таны асуулт: ${b.note}`));
+  const off = make('button', 'textbtn booking__off', 'Захиалгаа цуцлах');
+  off.type = 'button';
+  off.addEventListener('click', async () => {
+    if (off.dataset.sure !== '1') { off.dataset.sure = '1'; off.textContent = 'Цуцлах уу? Дахин дарж баталгаажуулна уу'; return; }
+    off.disabled = true;
+    await account.call(`my/bookings/${b.code}/cancel`, {});
+    drawBooking(box);
   });
-  form.append(field('Нэр', name), field('Өдөр', day), field('Цаг', time), field('Асуух зүйл', note), error, send);
-  out.push(form);
+  card.append(off);
+  return [make('h3', '', 'Таны уулзалт'), card];
+}
+// a day from the next fourteen, then a free hour, then an optional question
+function picker(box) {
+  // the part's own heading already says «Уулзах цаг захиалах»
+  const out = [make('p', 'booking__lead', 'Мэргэжлийн хүн таны матрицыг бүтнээр нь уншиж, биечлэн зөвлөгөө өгнө. Өдөр, цагаа сонгоход админ баталгаажуулна.')];
+  let day = ''; let hour = '';
+  const days = make('div', 'booking__days', '');
+  const hours = make('div', 'booking__hours', '');
+  const chosen = make('p', 'booking__chosen', '');
+  const error = make('p', 'birth__error', '');
+  const send = make('button', 'btn booking__send', 'Цаг захиалах');
+  send.type = 'button';
+  const ready = () => {
+    send.classList.toggle('wait', !(day && hour));
+    chosen.textContent = day && hour ? `${dayLong(day)} · ${hour}` : day ? `${dayLong(day)} · цагаа сонгоно уу` : 'Өдрөө сонгоно уу';
+  };
+  const showHours = async () => {
+    hours.replaceChildren(make('span', 'booking__wait', 'Сул цагийг шалгаж байна…'));
+    const r = await fetch(`/api/slots?day=${day}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const all = r?.hours ?? Array.from({ length: 9 }, (_, k) => `${10 + k}:00`);
+    hours.replaceChildren(...all.map((h) => {
+      const b = make('button', 'booking__chip', h);
+      b.type = 'button';
+      if (r?.taken.includes(h)) { b.disabled = true; b.title = 'Захиалагдсан'; }
+      b.setAttribute('aria-pressed', String(h === hour));
+      b.addEventListener('click', () => { hour = h; for (const c of hours.children) c.setAttribute('aria-pressed', String(c === b)); ready(); });
+      return b;
+    }));
+    if (r?.taken.includes(hour)) hour = '';
+    ready();
+  };
+  const start = new Date();
+  for (let k = 1; k <= 14; k += 1) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k);
+    const iso = isoDay(d);
+    const b = make('button', 'booking__day', '');
+    b.type = 'button';
+    const wd = make('small', '', '');
+    wd.append(make('span', 'wd', WEEKDAY[d.getDay()]), make('span', 'wd-s', WEEKDAY[d.getDay()].slice(0, 2)));
+    b.append(wd, make('b', '', String(d.getDate())), make('small', '', `${d.getMonth() + 1}-р сар`));
+    b.setAttribute('aria-label', `${d.getMonth() + 1}-р сарын ${d.getDate()}, ${WEEKDAY[d.getDay()]}`);
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => { day = iso; for (const c of days.children) c.setAttribute('aria-pressed', String(c === b)); showHours(); });
+    days.append(b);
+  }
+  hours.append(make('span', 'booking__wait', 'Эхлээд өдрөө сонгоно уу.'));
+  const note = Object.assign(document.createElement('textarea'), { rows: 3, maxLength: 500, placeholder: 'Юуны талаар ярилцмаар байгаагаа товч бичээрэй' });
+  send.addEventListener('click', async () => {
+    if (!day) { error.textContent = 'Өдрөө сонгоно уу.'; return; }
+    if (!hour) { error.textContent = 'Цагаа сонгоно уу.'; return; }
+    send.disabled = true; error.textContent = '';
+    const body = { day, time: hour, note: note.value, name: who.name, birth: person.birth, gender: person.gender };
+    const { status, data } = await account.call('bookings', body);
+    send.disabled = false;
+    if (status === 409 && data.error === 'taken') { error.textContent = 'Энэ цагийг саяхан өөр хүн захиаллаа. Өөр цаг сонгоно уу.'; hour = ''; showHours(); return; }
+    if (status === 409) { drawBooking(box); return; }
+    if (status === 401) { error.textContent = 'Дахин нэвтэрнэ үү.'; return; }
+    if (status !== 201) { error.textContent = 'Захиалга илгээгдсэнгүй. Дахин оролдоно уу.'; return; }
+    drawBooking(box);
+  });
+  out.push(make('p', 'booking__label', 'Өдөр'), days, make('p', 'booking__label', 'Цаг'), hours,
+    field('Асуух зүйл (заавал биш)', note), chosen, error, send);
+  ready();
   return out;
 }
 
