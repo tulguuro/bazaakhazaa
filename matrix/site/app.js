@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=239';
+import * as account from './account.js?v=240';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -285,10 +285,10 @@ const has = (stop, texts) => {
 const topicsOf = (stage, texts) => stage.topics.map((topic) => ({ ...topic, stops: topic.stops.filter((stop) => has(stop, texts)) }))
   .filter((topic) => topic.stops.length);
 // the reader's own figures behind a topic: every number its stops read, once
-function topicCards(topic, texts, most) {
+function topicCards(topic, texts, most, big = false) {
   const seen = [];
   for (const stop of topic.stops) for (const n of numbersOf(stopLabel(stop, texts)[1])) if (!seen.includes(n)) seen.push(n);
-  return cards(seen.join(' '), most);
+  return cards(seen.join(' '), most, big);
 }
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/></svg>';
 const lockIcon = () => { const i = make('i', 'lockmark', ''); i.innerHTML = LOCK; return i; };
@@ -1245,14 +1245,18 @@ const parts = new Map(); // stop → its section
 let readTexts = null;
 const isClosed = (stop) => mode !== 'couple' && stop.kind !== 'booking' && stopNeed(stop) > tier;
 const numbersOf = (text) => [...new Set((String(text).match(/\d+/g) ?? []).map(Number))].filter((n) => n >= 1 && n <= 22);
-// the number of a part is shown as the card of its figure
-function cards(numbers, most = 3) {
-  const wrap = make('span', 'pcs', '');
-  for (const n of numbersOf(numbers).slice(0, most)) {
+// the number of a part is shown as the card of its figure. big: the whole framed card,
+// large, at the head of a part (owner, 2026-12-19: a small card does the design no good);
+// two or three of them are laid out as a spread
+function cards(numbers, most = 3, big = false) {
+  const own = numbersOf(numbers).slice(0, most);
+  const wrap = make('span', big === true ? `pcs pcs--hero n${own.length}` : big ? `pcs pcs--${big}` : 'pcs', '');
+  for (const n of own) {
     const card = make('span', 'pc', '');
     const img = new Image();
-    img.src = asset(`cards/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
-    card.append(img, make('i', '', String(n)));
+    img.src = asset(big ? `cards/${n}.jpg` : `cards/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
+    card.append(img);
+    if (!big) card.append(make('i', '', String(n)));
     wrap.append(card);
   }
   return wrap;
@@ -1348,14 +1352,17 @@ function partSection(stop, texts) {
   const [name, numbers] = stopLabel(stop, texts);
   const sec = make('section', 'part', '');
   sec.stop = stop;
-  const head = make('div', 'part__h', '');
+  const head = make('div', 'part__h part__h--hero', '');
   const names = make('div', 'part__names', '');
   const own = numbersOf(numbers);
   const sub = own.length === 1 ? numberName(own[0]) : numbers.replace(/-/g, ' · ');
   // a decade is told by its age: the word alone does not say which one it is
   const span = stop.kind === 'decade' ? `${POINT_AGES[stop.key]}-${POINT_AGES[stop.key] + 10} нас` : '';
   names.append(make('h3', '', name), make('span', 'part__sub', [span, sub].filter(Boolean).join(' · ')));
-  head.append(cards(numbers), names);
+  // the first part reads the amin too, whose card already stands in the head of the page
+  const first = mode !== 'couple' && !parts.size && own.length === 1 && own[0] === person.n;
+  if (own.length && !first) head.append(cards(numbers, 3, true));
+  head.append(names);
   sec.append(head, make('div', 'part__body', ''));
   near.observe(sec); spy.observe(sec);
   parts.set(stop, sec);
@@ -1369,9 +1376,9 @@ function topicRow(topic, stage, texts) {
   const inside = topic.stops.map((stop) => stopLabel(stop, texts)[0]);
   names.append(make('b', '', topic.name));
   if (inside.length > 1) names.append(make('small', '', inside.join(' · ')));
-  const figures = topicCards(topic, texts, 4);
+  const figures = topicCards(topic, texts, 4, 'mid');
   // the couple's reading: the reader's own card beside one that is not yet known
-  if (topic.stops[0].kind === 'door') figures.append(...cards(String(person.n)).children, make('span', 'pc pc--back', '?'));
+  if (topic.stops[0].kind === 'door') figures.append(...cards(String(person.n), 1, 'mid').children, make('span', 'pc pc--back', '?'));
   row.append(figures, names, lockIcon());
   row.addEventListener('click', () => offer(stage.tier, topic.stops[0]));
   // while the row is in view the matrix shows the seats the topic reads

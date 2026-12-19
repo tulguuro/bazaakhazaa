@@ -241,6 +241,20 @@ body.living .hero__mx.ai .mx { opacity: 0; visibility: hidden; }
 .pc i { position: absolute; inset: auto 0 0; padding: 12px 0 4px; text-align: center; font: 500 15px/1 var(--display); font-style: normal; color: var(--gold); background: linear-gradient(transparent, rgba(5, 6, 10, 0.92) 60%); }
 .part.on .pc { box-shadow: 0 0 0 1px var(--gold), 0 0 34px -4px rgba(227, 207, 154, 0.6); }
 .part.on .pc img { filter: none; }
+/* at the head of a part the card is the hero: one card large, two or three as a spread */
+.part__h--hero { flex-direction: column; align-items: center; gap: 26px; text-align: center; }
+.part__h--hero .part__names { flex: none; }
+.pcs--hero { justify-content: center; align-items: flex-end; padding: 14px 0 6px; }
+.pcs--hero .pc { width: 200px; height: auto; aspect-ratio: 7 / 12; border: 0; border-radius: 6px; box-shadow: 0 0 0 1px rgba(227, 207, 154, 0.22), 0 28px 44px -20px #000; transform-origin: 50% 100%; }
+.pcs--hero .pc img { filter: brightness(0.78) saturate(0.9); }
+.pcs--hero.n2 .pc, .pcs--hero.n3 .pc { width: 158px; }
+.pcs--hero .pc + .pc { margin-left: -40px; }
+.pcs--hero.n2 .pc:nth-child(1) { transform: rotate(-5deg); } .pcs--hero.n2 .pc:nth-child(2) { transform: rotate(5deg) translateY(-6px); }
+.pcs--hero.n3 .pc:nth-child(1) { transform: rotate(-8deg) translateY(6px); }
+.pcs--hero.n3 .pc:nth-child(2) { z-index: 1; transform: translateY(-14px); }
+.pcs--hero.n3 .pc:nth-child(3) { transform: rotate(8deg) translateY(6px); }
+.part.on .pcs--hero .pc { box-shadow: 0 0 0 1px var(--gold), 0 0 46px -8px rgba(227, 207, 154, 0.55), 0 28px 44px -20px #000; }
+.part.on .pcs--hero .pc img { filter: none; }
 /* the three stages as a path under the head */
 .path { display: flex; margin-top: 64px; padding: 28px 0 24px; border-block: 1px solid var(--hair); }
 .path__s { position: relative; flex: 1; display: grid; justify-items: center; align-content: start; gap: 12px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--dim); text-align: center; }
@@ -265,6 +279,11 @@ body.living .hero__mx.ai .mx { opacity: 0; visibility: hidden; }
 .topic .pcs { width: 100px; }
 .topic .pc { width: 34px; height: 44px; } .topic .pc + .pc { margin-left: -12px; } .topic .pc i { font-size: 12px; padding-bottom: 3px; }
 .topic .pc img { filter: brightness(0.5) saturate(0.5); }
+.topic .pcs--mid { width: 176px; }
+.pcs--mid .pc { width: 62px; height: auto; aspect-ratio: 7 / 12; border: 0; border-radius: 4px; box-shadow: 0 0 0 1px rgba(227, 207, 154, 0.18), 0 14px 22px -12px #000; }
+.pcs--mid .pc + .pc { margin-left: -24px; }
+.topic .pcs--mid .pc img { filter: brightness(0.6) saturate(0.7); }
+.topic.on .pcs--mid .pc img { filter: brightness(0.9); }
 .pc--back { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #0d1018 0 4px, #11141d 4px 8px); color: var(--gold); font: 400 20px/1 var(--display); }
 .topic__names { flex: 1; min-width: 0; }
 .topic__names b { display: block; font: 500 24px/1.2 var(--display); color: var(--soft); transition: color 0.4s; }
@@ -434,10 +453,11 @@ ul.pack__topics { flex: 1; list-style: none; margin: 24px 0 0; padding: 0; }
   .read__where b { font-size: 17px; }
   .part { scroll-margin-top: 300px; }
   .part h3 { font-size: 26px; }
+  .pcs--hero .pc { width: 150px; } .pcs--hero.n2 .pc, .pcs--hero.n3 .pc { width: 112px; } .pcs--hero .pc + .pc { margin-left: -30px; }
   .path { margin-top: 48px; } .path__s span { font-size: 9px; letter-spacing: 0.18em; } .path__s small { font-size: 15px; }
   .stagehead, .topic { scroll-margin-top: 300px; } .stagehead__price { font-size: 38px; }
   .topichead { margin-top: 64px; letter-spacing: 0.3em; font-size: 11px; }
-  .topic { gap: 14px; } .topic .pcs { width: 78px; } .topic .pc:nth-child(n+4) { display: none; } .topic__names b { font-size: 21px; }
+  .topic { gap: 14px; } .topic .pcs { width: 78px; } .topic .pcs--mid { width: 106px; } .pcs--mid .pc { width: 50px; } .pcs--mid .pc + .pc { margin-left: -22px; } .topic .pc:nth-child(n+4) { display: none; } .topic__names b { font-size: 21px; }
   .group { margin-top: 80px; }
   .art__fig { grid-template-columns: 1fr; justify-items: center; gap: 24px; } .art__fig img { width: 150px; } .art__fig .tag { text-align: center; }
   .gate__packs { grid-template-columns: 1fr; gap: 50px; }
