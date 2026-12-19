@@ -222,6 +222,7 @@ body.living .hero__mx.ai .mx { opacity: 0; visibility: hidden; }
 .art__sub { margin-top: 16px; color: var(--dim); font-size: 12px; letter-spacing: 0.26em; text-transform: uppercase; }
 .art__sum { margin-top: 34px; font: italic 400 clamp(24px, 2.6vw, 31px)/1.35 var(--display); color: var(--gold); }
 .art__fig { display: grid; grid-template-columns: 190px 1fr; gap: 30px; align-items: center; margin-top: 46px; }
+.art__save { display: block; margin: 30px auto 0; }
 .art__fig img { width: 100%; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 0 0 7px var(--bg), 0 0 0 8px var(--hair), 0 0 80px -20px rgba(227, 207, 154, 0.35); }
 .art__fig p:not(.tag) { margin: 14px 0 0; color: var(--soft); font-size: 15px; line-height: 1.65; }
 .art__keys { margin-top: 34px; color: var(--dim); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; line-height: 2; }

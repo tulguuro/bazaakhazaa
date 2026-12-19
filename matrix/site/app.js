@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=238';
+import * as account from './account.js?v=239';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -1312,8 +1312,35 @@ function readHead() {
   // the figure's whole story stands open from the start (owner, 2026-12-08)
   story.append(make('p', 'tag', 'Таны дүр'), make('p', '', FIGURES[n].story));
   fig.append(img, story);
-  out.push(fig);
+  const save = make('button', 'btn btn--ghost art__save', 'Матрицаа татах');
+  save.type = 'button';
+  save.addEventListener('click', () => saveMatrix(save));
+  out.push(fig, save);
   return out;
+}
+// the reader's matrix as an A4 sheet to keep and print (card.js), drawn from a still matrix
+// of its own so that a lit part of the reading does not show in it
+async function saveMatrix(button) {
+  const label = button.textContent;
+  button.disabled = true; button.textContent = 'Бэлдэж байна';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'mx');
+  svg.style.cssText = 'position:absolute;left:-10000px;top:0;width:500px;height:500px';
+  document.body.append(svg);
+  try {
+    const { matrixCard } = await import('./card.js?v=239');
+    drawMatrix(svg, subject(), { still: true });
+    const blob = await matrixCard(svg, { n: person.n, names: [who.father, who.name], birth: person.birth });
+    const a = make('a', '', '');
+    a.href = URL.createObjectURL(blob); a.download = `matrix-${person.birth}.jpg`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    svg.remove();
+    button.disabled = false; button.textContent = label;
+  }
 }
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 // one part of the document, written out where it stands
