@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=237';
+import * as account from './account.js?v=238';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -1251,7 +1251,7 @@ function cards(numbers, most = 3) {
   for (const n of numbersOf(numbers).slice(0, most)) {
     const card = make('span', 'pc', '');
     const img = new Image();
-    img.src = asset(`figures/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
+    img.src = asset(`cards/t/${n}.webp`); img.alt = FIGURES[n].name; img.loading = 'lazy'; img.decoding = 'async';
     card.append(img, make('i', '', String(n)));
     wrap.append(card);
   }
@@ -1307,7 +1307,7 @@ function readHead() {
   out.push(make('p', 'art__sum', TALENTS[n].text));
   const fig = make('div', 'art__fig', '');
   const img = new Image();
-  img.src = asset(`figures/${n}.jpg`); img.alt = FIGURES[n].name; img.decoding = 'async';
+  img.src = asset(`cards/${n}.jpg`); img.alt = FIGURES[n].name; img.decoding = 'async';
   const story = make('div', '', '');
   // the figure's whole story stands open from the start (owner, 2026-12-08)
   story.append(make('p', 'tag', 'Таны дүр'), make('p', '', FIGURES[n].story));
