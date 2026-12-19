@@ -79,9 +79,11 @@ def setup(con):
         CREATE TABLE IF NOT EXISTS purchases (
             id TEXT PRIMARY KEY, email TEXT, birth TEXT, gender TEXT, tier INTEGER, amount INTEGER,
             invoice TEXT, status TEXT, created TEXT, paid TEXT);''')
-    if 'pass' not in [r[1] for r in con.execute('PRAGMA table_info(accounts)')]:
-        con.execute("ALTER TABLE accounts ADD COLUMN pass TEXT DEFAULT ''")
-        con.commit()
+    have = [r[1] for r in con.execute('PRAGMA table_info(accounts)')]
+    for column in ('pass', 'gender'):
+        if column not in have:
+            con.execute(f"ALTER TABLE accounts ADD COLUMN {column} TEXT DEFAULT ''")
+    con.commit()
 
 
 ROUNDS = 200_000
@@ -226,7 +228,7 @@ def account_of(con, headers):
 def me(con, acct):
     rows = con.execute("SELECT birth, gender, tier FROM purchases WHERE email=? AND status='paid'", (acct['email'],)).fetchall()
     return {'email': acct['email'], 'surname': acct['surname'], 'name': acct['name'], 'birth': acct['birth'],
-            'paid': [dict(r) for r in rows]}
+            'gender': acct['gender'] or '', 'paid': [dict(r) for r in rows]}
 
 
 def get(con, path, headers):
@@ -272,13 +274,14 @@ def post(con, path, data, headers, ip):
             return 409, {'error': 'taken', 'taken': True}
         if not acct or not acct['verified']:
             surname, name, birth = clean(data.get('surname'), 60), clean(data.get('name'), 60), birth_of(data.get('birth'))
-            if not name or not surname or not birth:
+            gender = data.get('gender')
+            if not name or not surname or not birth or gender not in ('male', 'female'):
                 return 400, {'error': 'new', 'new': True}
             password = pass_of(data)
             if not password:
                 return 400, {'error': 'password'}
-            con.execute('INSERT OR REPLACE INTO accounts (email, surname, name, birth, created, verified, pass) VALUES (?,?,?,?,?,?,?)',
-                        (email, surname, name, birth.isoformat(), stamp(), '', hash_pass(password)))
+            con.execute('INSERT OR REPLACE INTO accounts (email, surname, name, birth, created, verified, pass, gender) VALUES (?,?,?,?,?,?,?,?)',
+                        (email, surname, name, birth.isoformat(), stamp(), '', hash_pass(password), gender))
             acct = con.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
         if flood(email, 5, 3600) or flood(ip, 20, 3600):
             return 429, {'error': 'too many'}
@@ -323,6 +326,15 @@ def post(con, path, data, headers, ip):
             time.sleep(1)
             return 400, {'error': 'login'}
         return session(con, email)
+    # the sex, once, for an account made before it was asked (2026-12-19)
+    if path == '/api/profile':
+        acct = account_of(con, headers)
+        if not acct:
+            return 401, {'error': 'session'}
+        if data.get('gender') in ('male', 'female') and not acct['gender']:
+            con.execute('UPDATE accounts SET gender=? WHERE email=?', (data['gender'], acct['email']))
+            con.commit()
+        return 200, me(con, con.execute('SELECT * FROM accounts WHERE email=?', (acct['email'],)).fetchone())
     if path == '/api/logout':
         token = (headers.get('Authorization') or '').removeprefix('Bearer ').strip()
         con.execute('DELETE FROM sessions WHERE hash=?', (digest(token),))

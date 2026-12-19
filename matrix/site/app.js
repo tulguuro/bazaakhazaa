@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=235';
+import * as account from './account.js?v=236';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -1031,7 +1031,57 @@ for (const button of document.querySelectorAll('.gender button')) {
     markReady();
   });
 }
-for (const el of document.querySelectorAll('[data-open]')) el.addEventListener('click', (e) => { e.preventDefault(); enter('formv'); });
+// the reader's own name, sex and birth date from the account, into the start form
+function fillFromAccount(own) {
+  if (!own) return;
+  $('father').value = own.surname ?? ''; $('name').value = own.name ?? '';
+  const [y, mo, d] = (own.birth ?? '').split('-');
+  $('year').value = y ?? ''; $('month').value = mo ? String(Number(mo)) : ''; $('day').value = d ? String(Number(d)) : '';
+  if (own.gender) {
+    gender = own.gender;
+    for (const b of document.querySelectorAll('.gender button')) b.setAttribute('aria-checked', String(b.dataset.g === gender));
+  }
+}
+// «Матрицаа нээх»: a signed-in reader goes straight to their own matrix
+async function start() {
+  await accountReady;
+  const own = account.profile();
+  if (own?.gender && own.birth && !vipTier) { fillFromAccount(own); submit(); return; }
+  if (own) fillFromAccount(own);
+  enter('formv');
+}
+for (const el of document.querySelectorAll('[data-open]')) el.addEventListener('click', (e) => { e.preventDefault(); start(); });
+// who is signed in, at the top of every screen, with the way out; and the way in
+async function leave() {
+  await account.signOut();
+  person = null; tier = vipTier; gender = '';
+  for (const id of ['father', 'name', 'year', 'month', 'day']) $(id).value = '';
+  for (const b of document.querySelectorAll('.gender button')) b.setAttribute('aria-checked', 'false');
+  enter('home');
+}
+function showWho() {
+  const own = account.profile();
+  const on = account.ready().signup;
+  $('who').hidden = !on;
+  $('who-name').textContent = own ? [own.surname, own.name].filter(Boolean).join(' ') : '';
+  $('who-name').hidden = !own;
+  $('who-out').hidden = !own;
+  $('who-in').hidden = Boolean(own);
+}
+addEventListener('account', showWho);
+accountReady.then(showWho);
+$('who-out').addEventListener('click', leave);
+$('who-in').addEventListener('click', async () => {
+  const box = $('offer-body');
+  const el = $('offer');
+  el.hidden = false;
+  $('offer-box').scrollTop = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  const ok = await account.signIn(box, {}, false);
+  if (!ok) return;
+  closeOffer();
+  start();
+});
 for (const el of document.querySelectorAll('[data-home]')) el.addEventListener('click', (e) => { e.preventDefault(); enter('home'); });
 
 // While the matrix is born, what has been worked out is told line by line. The matrix is born
@@ -1085,7 +1135,16 @@ async function submit() {
   await accountReady;
   if (needSignup()) {
     setStep(3);
-    if (!await account.signIn($('wacct'), { surname: $('father').value.trim(), name: $('name').value.trim(), birth }, true, true)) return;
+    if (!await account.signIn($('wacct'), { surname: $('father').value.trim(), name: $('name').value.trim(), birth, gender }, true, true)) return;
+  }
+  // one reader, one account, one birth date (owner, 2026-12-19): a signed-in reader's
+  // matrix is the account's, whatever was typed
+  if (account.profile() && !vipTier && !query.has('demo')) {
+    if (!account.profile().gender) await account.setGender(gender);
+    const own = account.profile();
+    const differs = own.birth !== birth || (own.gender && own.gender !== gender);
+    fillFromAccount(own);
+    if (differs) return submit();
   }
   const m = computeMatrix({ year, month, day }, 'hand');
   const n = m.points.centre;
@@ -1289,7 +1348,8 @@ async function buildRead() {
   const end = make('div', 'art__end', '');
   const way = (text, act) => { const b = make('button', 'btn btn--ghost', text); b.type = 'button'; b.addEventListener('click', act); end.append(b); };
   if (mode === 'couple') way('Өөрийн матриц', backToPerson); else way('Хосын тохирол', askPartner);
-  way('Өөр өдөр', () => enter('formv'));
+  // a signed-in reader has one birth date; another is read only without an account
+  if (!account.signedIn()) way('Өөр өдөр', () => enter('formv'));
   art.append(end);
   // what comes next stays within reach while the reader scrolls
   const next = STAGES.find((stage) => stage.tier > tier);
@@ -1375,7 +1435,7 @@ function accountLine() {
   if (account.signedIn()) {
     const out = make('button', 'textbtn', 'Гарах');
     out.type = 'button';
-    out.addEventListener('click', async () => { await account.signOut(); tier = vipTier; closeOffer(); buildRead(); });
+    out.addEventListener('click', async () => { closeOffer(); await leave(); });
     line.append(make('span', '', account.email()), out);
     return line;
   }

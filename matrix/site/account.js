@@ -35,12 +35,21 @@ export async function me() {
   return mine;
 }
 export const signedIn = () => Boolean(token && mine);
+// the signed-in reader: { email, surname, name, birth, gender, paid } or null; the page
+// hears of every change by the window event 'account'
+export const profile = () => (token ? mine : null);
+const changed = () => dispatchEvent(new Event('account'));
+// the sex, once, for an account made before it was asked
+export async function setGender(gender) {
+  const { status, data } = await api('profile', { gender });
+  if (status === 200) mine = data;
+}
 // what config() found, without waiting (null until it has answered)
 export const ready = () => settings ?? { signup: false, qpay: false };
 export const email = () => mine?.email ?? '';
 // the highest tier paid for this birth date
 export const paidTier = (birth) => Math.max(0, ...(mine?.paid ?? []).filter((p) => p.birth === birth).map((p) => p.tier));
-export async function signOut() { await api('logout', {}); keep(''); mine = null; }
+export async function signOut() { await api('logout', {}); keep(''); mine = null; changed(); }
 
 const ERRORS = {
   email: 'И-мэйл хаягаа зөв оруулна уу.', new: 'Овог, нэр, төрсөн он, сар, өдрөө бөглөнө үү.',
@@ -68,7 +77,7 @@ export function signIn(box, known = {}, startNew = true, plain = false) {
     const all = Boolean(known.surname && known.name && /^\d{4}-\d\d-\d\d$/.test(known.birth ?? ''));
     const LEAD = { new: 'Бүртгүүлэх', login: 'Нэвтрэх', reset: 'Нууц үгээ сэргээх' };
     const head = (wrap, lead) => { if (!plain) wrap.append(el('p', 'tag', 'Бүртгэл')); wrap.append(el('p', 'gate__lead', lead)); };
-    const signedIn = (data) => { keep(data.token); mine = data.me; done(true); };
+    const signedIn = (data) => { keep(data.token); mine = data.me; changed(); done(true); };
     const onEnter = (inputs, go) => inputs.forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } }));
     const to = (next, email, message) => {
       mode = next; box.replaceChildren(form());
@@ -105,7 +114,7 @@ export function signIn(box, known = {}, startNew = true, plain = false) {
         let asked = { email };
         if (mode === 'new') {
           const birth = `${year.value.trim()}-${month.value.trim().padStart(2, '0')}-${day.value.trim().padStart(2, '0')}`;
-          asked = { email, signup: true, surname: surname.value.trim(), name: name.value.trim(), birth, password: pass.value };
+          asked = { email, signup: true, surname: surname.value.trim(), name: name.value.trim(), birth, gender: known.gender, password: pass.value };
           if (!asked.surname || !asked.name || !/^\d{4}-\d\d-\d\d$/.test(birth)) { error.textContent = ERRORS.new; return; }
           if (pass.value.length < 8) { error.textContent = ERRORS.password; return; }
           if (pass.value !== pass2.value) { error.textContent = ERRORS.same; return; }
