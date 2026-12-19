@@ -17,7 +17,7 @@ import {
 } from '../couple.js';
 import { createSound } from './sound.js';
 import { createLiving } from './living.js?v=221';
-import * as account from './account.js?v=240';
+import * as account from './account.js?v=241';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -1316,33 +1316,47 @@ function readHead() {
   // the figure's whole story stands open from the start (owner, 2026-12-08)
   story.append(make('p', 'tag', 'Таны дүр'), make('p', '', FIGURES[n].story));
   fig.append(img, story);
+  // the reader's own matrix, painted for their number, to look at and to keep
+  const own = make('figure', 'art__mx', '');
+  showMatrix(own);
   const save = make('button', 'btn btn--ghost art__save', 'Матрицаа татах');
   save.type = 'button';
-  save.addEventListener('click', () => saveMatrix(save));
-  out.push(fig, save);
+  save.addEventListener('click', () => saveMatrix(save, 'a4'));
+  out.push(fig, own, save);
   return out;
 }
-// the reader's matrix as an A4 sheet to keep and print (card.js), drawn from a still matrix
-// of its own so that a lit part of the reading does not show in it
-async function saveMatrix(button) {
-  const label = button.textContent;
-  button.disabled = true; button.textContent = 'Бэлдэж байна';
+// a still matrix of the reader's own, out of sight, so that a lit part of the reading does
+// not show in what is kept
+async function stillMatrix(use) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'mx');
   svg.style.cssText = 'position:absolute;left:-10000px;top:0;width:500px;height:500px';
   document.body.append(svg);
   try {
-    const { matrixCard } = await import('./card.js?v=239');
     drawMatrix(svg, subject(), { still: true });
-    const blob = await matrixCard(svg, { n: person.n, names: [who.father, who.name], birth: person.birth });
+    return await use(svg, await import('./sheet.js?v=241'));
+  } finally { svg.remove(); }
+}
+async function showMatrix(place) {
+  try {
+    const canvas = await stillMatrix((svg, sheet) => sheet.matrixPreview(svg, { n: person.n, size: 1000 }));
+    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Таны матриц');
+    place.append(canvas);
+  } catch (err) { console.error(err); place.remove(); }
+}
+// the reader's matrix to keep: an A4 sheet to print, or a phone background (sheet.js)
+async function saveMatrix(button, shape) {
+  const label = button.textContent;
+  button.disabled = true; button.textContent = 'Бэлдэж байна';
+  try {
+    const blob = await stillMatrix((svg, sheet) => sheet.matrixSheet(svg, { n: person.n, names: [who.father, who.name], birth: person.birth, shape }));
     const a = make('a', '', '');
-    a.href = URL.createObjectURL(blob); a.download = `matrix-${person.birth}.jpg`;
+    a.href = URL.createObjectURL(blob); a.download = `matrix-${shape === 'phone' ? 'utas-' : ''}${person.birth}.jpg`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (err) {
     console.error(err);
   } finally {
-    svg.remove();
     button.disabled = false; button.textContent = label;
   }
 }
@@ -1455,6 +1469,14 @@ async function buildRead() {
   }
   const end = make('div', 'art__end', '');
   const way = (text, act) => { const b = make('button', 'btn btn--ghost', text); b.type = 'button'; b.addEventListener('click', act); end.append(b); };
+  // a paid reading ends with the reader's matrix as a phone background
+  if (mode !== 'couple' && tier >= 1) {
+    const wall = make('div', 'art__wall', '');
+    const b = make('button', 'btn', 'Утасны дэвсгэр татах'); b.type = 'button';
+    b.addEventListener('click', () => saveMatrix(b, 'phone'));
+    wall.append(make('p', 'tag', 'Таны матриц утсанд'), b);
+    art.append(wall);
+  }
   if (mode === 'couple') way('Өөрийн матриц', backToPerson); else way('Хосын тохирол', askPartner);
   // a signed-in reader has one birth date; another is read only without an account
   if (!account.signedIn()) way('Өөр өдөр', () => enter('formv'));
